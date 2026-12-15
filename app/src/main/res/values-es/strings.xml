@@ -638,4 +638,32 @@
     <string name="settings_cast_google_desc">Chromecast y teles con Google Cast. Reproduce películas y HLS; un directo en MPEG-TS no.</string>
     <string name="settings_cast_webos_desc">Teles LG con webOS, por su propio control remoto. La primera vez hay que aceptar a Kanal en la tele. Sirve para las LG que rechazan el directo por DLNA.</string>
     <string name="settings_cast_dlna_desc">Teles, consolas y receptores con DLNA o «renderizador multimedia».</string>
+
+    <!-- Cabazo sync -->
+    <string name="settings_cabazo">Sincronización</string>
+    <string name="cabazo_intro">Guarda favoritos, «Seguir viendo», canales ocultos y tus preferencias en tu propio servidor Cabazo y compártelos entre aparatos. Las fuentes y sus contraseñas no salen de este aparato.</string>
+    <string name="cabazo_server">Dirección del servidor Cabazo</string>
+    <string name="cabazo_server_hint">La del servidor en tu red, con el puerto.</string>
+    <string name="cabazo_link">Vincular con Cabazo</string>
+    <string name="cabazo_requesting">Pidiendo un código…</string>
+    <string name="cabazo_code_title">Aprueba este aparato con el código</string>
+    <string name="cabazo_code_open">Abre %1$s en el móvil o el ordenador, inicia sesión y elige la base de datos.</string>
+    <string name="cabazo_waiting">Esperando la aprobación…</string>
+    <string name="cabazo_linked">Vinculado como %1$s</string>
+    <string name="cabazo_database">Base de datos «%1$s» del proyecto «%2$s»</string>
+    <string name="cabazo_last_sync">Última sincronización: %1$s</string>
+    <string name="cabazo_never">Todavía no se ha sincronizado</string>
+    <string name="cabazo_pending">%1$d cambios por enviar</string>
+    <string name="cabazo_syncing">Sincronizando…</string>
+    <string name="cabazo_sync_now">Sincronizar ahora</string>
+    <string name="cabazo_unlink">Desvincular</string>
+    <string name="cabazo_error_offline">No se pudo contactar con el servidor.</string>
+    <string name="cabazo_error_unauthorized">El servidor ya no acepta este aparato. Desvincúlalo y vuelve a vincularlo.</string>
+    <string name="cabazo_error_schema_pending">Hay un cambio de esquema esperando aprobación en Cabazo.</string>
+    <string name="cabazo_error_rejected">El servidor rechazó %1$d cambios.</string>
+    <string name="cabazo_error_server">El servidor respondió: %1$s</string>
+    <string name="cabazo_error_invalid_url">Esa dirección no es válida.</string>
+    <string name="cabazo_error_expired">El código caducó. Vuelve a intentarlo.</string>
+    <string name="cabazo_error_denied">Se rechazó la vinculación en Cabazo.</string>
+    <string name="cabazo_error_generic">No se pudo completar: %1$s</string>
 </resources>

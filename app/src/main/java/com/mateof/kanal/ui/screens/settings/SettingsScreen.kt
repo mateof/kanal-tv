@@ -85,6 +85,7 @@ fun SettingsScreen(
     val vm: SettingsViewModel = hiltViewModel()
     val linkVm: LinkSettingsViewModel = hiltViewModel()
     val updateVm: UpdateViewModel = hiltViewModel()
+    val cabazoVm: CabazoViewModel = hiltViewModel()
 
     val settings by vm.settings.collectAsStateWithLifecycle()
     val sources by vm.sources.collectAsStateWithLifecycle()
@@ -120,7 +121,8 @@ fun SettingsScreen(
         stringResource(R.string.settings_guide_content),
         stringResource(R.string.settings_saving),
         stringResource(R.string.settings_downloads),
-        stringResource(R.string.settings_app)
+        stringResource(R.string.settings_app),
+        stringResource(R.string.settings_cabazo)
     )
     var section by rememberSaveable { mutableStateOf(0) }
 
@@ -713,6 +715,11 @@ fun SettingsScreen(
                 )
             }
         }
+        }
+
+        if (section == 7) {
+        // --- Cabazo sync ----------------------------------------------------
+        item { CabazoSyncPanel(cabazoVm) }
         }
     }
     }

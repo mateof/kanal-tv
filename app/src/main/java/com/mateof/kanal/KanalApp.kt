@@ -7,6 +7,7 @@ import com.mateof.kanal.core.log.FileLogger
 import com.mateof.kanal.core.log.Klog
 import com.mateof.kanal.data.net.HttpProvider
 import com.mateof.kanal.data.prefs.AppPreferences
+import com.mateof.kanal.data.sync.CabazoSync
 import com.mateof.kanal.link.LinkServer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -32,6 +33,7 @@ class KanalApp : Application(), ImageLoaderFactory {
     @Inject lateinit var http: HttpProvider
     @Inject lateinit var imageLoader: Provider<ImageLoader>
     @Inject lateinit var link: LinkServer
+    @Inject lateinit var cabazo: CabazoSync
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -57,6 +59,9 @@ class KanalApp : Application(), ImageLoaderFactory {
                 .distinctUntilChanged()
                 .collect { run -> if (run) link.start() else link.stop() }
         }
+
+        // Optional sync with a Cabazo server; does nothing until one is linked.
+        cabazo.attach(foreground)
     }
 
     override fun newImageLoader(): ImageLoader = imageLoader.get()

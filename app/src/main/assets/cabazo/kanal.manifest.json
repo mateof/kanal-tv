@@ -1,0 +1,57 @@
+{
+  "app": "kanal",
+  "version": 1,
+  "description": "Kanal: favourites, what is being watched, hidden channels and personal settings. Provider accounts (sources) never leave the device.",
+  "collections": {
+    "favorites": {
+      "description": "Channels, films and series marked as favourite. source is a hash of the provider account (type, url, user), never the password.",
+      "owned": true,
+      "fields": {
+        "source": { "type": "string", "required": true, "maxLength": 64 },
+        "kind": { "type": "enum", "values": ["LIVE", "MOVIE", "SERIES"], "required": true },
+        "itemId": { "type": "string", "required": true, "maxLength": 300 }
+      },
+      "indexes": [ { "fields": ["source"] } ]
+    },
+    "history": {
+      "description": "Continue watching: where each title was left.",
+      "owned": true,
+      "fields": {
+        "source": { "type": "string", "required": true, "maxLength": 64 },
+        "kind": { "type": "enum", "values": ["LIVE", "MOVIE", "SERIES"], "required": true },
+        "itemId": { "type": "string", "required": true, "maxLength": 300 },
+        "name": { "type": "string", "maxLength": 500 },
+        "logo": { "type": "string", "maxLength": 2000 },
+        "seriesId": { "type": "string", "maxLength": 300 },
+        "positionMs": { "type": "integer", "min": 0 },
+        "durationMs": { "type": "integer", "min": 0 },
+        "playedAt": { "type": "integer", "min": 0 }
+      },
+      "indexes": [ { "fields": ["source"] }, { "fields": ["playedAt"] } ]
+    },
+    "hidden": {
+      "description": "Channels and categories hidden from the lists.",
+      "owned": true,
+      "fields": {
+        "source": { "type": "string", "required": true, "maxLength": 64 },
+        "type": { "type": "enum", "values": ["channel", "category"], "required": true },
+        "itemId": { "type": "string", "required": true, "maxLength": 300 }
+      },
+      "indexes": [ { "fields": ["source"] } ]
+    },
+    "settings": {
+      "description": "Personal preferences that follow the person between devices (one document per user).",
+      "owned": true,
+      "fields": {
+        "streamFormat": { "type": "string", "maxLength": 20 },
+        "channelSort": { "type": "string", "maxLength": 20 },
+        "subtitlesEnabled": { "type": "boolean" },
+        "subtitleSize": { "type": "string", "maxLength": 20 },
+        "subtitleLook": { "type": "string", "maxLength": 20 },
+        "stillWatching": { "type": "boolean" },
+        "sleepTimerMinutes": { "type": "integer", "min": 0 },
+        "epgDaysAhead": { "type": "integer", "min": 0 }
+      }
+    }
+  }
+}

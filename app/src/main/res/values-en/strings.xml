@@ -638,4 +638,32 @@
     <string name="settings_cast_google_desc">Chromecast and televisions with Google Cast. Plays films and HLS; not a live MPEG-TS stream.</string>
     <string name="settings_cast_webos_desc">LG webOS televisions, through their own remote control protocol. The first time Kanal has to be accepted on the television. For LG sets that refuse live streams over DLNA.</string>
     <string name="settings_cast_dlna_desc">Televisions, consoles and receivers with DLNA, or “media renderer”.</string>
+
+    <!-- Cabazo sync -->
+    <string name="settings_cabazo">Sync</string>
+    <string name="cabazo_intro">Keep favourites, Continue watching, hidden channels and your preferences on your own Cabazo server and share them between devices. Sources and their passwords never leave this device.</string>
+    <string name="cabazo_server">Cabazo server address</string>
+    <string name="cabazo_server_hint">The server on your network, with its port.</string>
+    <string name="cabazo_link">Link to Cabazo</string>
+    <string name="cabazo_requesting">Asking for a code…</string>
+    <string name="cabazo_code_title">Approve this device with the code</string>
+    <string name="cabazo_code_open">Open %1$s on your phone or computer, sign in and choose the database.</string>
+    <string name="cabazo_waiting">Waiting for approval…</string>
+    <string name="cabazo_linked">Linked as %1$s</string>
+    <string name="cabazo_database">Database “%1$s” in project “%2$s”</string>
+    <string name="cabazo_last_sync">Last synced: %1$s</string>
+    <string name="cabazo_never">Not synced yet</string>
+    <string name="cabazo_pending">%1$d changes to send</string>
+    <string name="cabazo_syncing">Syncing…</string>
+    <string name="cabazo_sync_now">Sync now</string>
+    <string name="cabazo_unlink">Unlink</string>
+    <string name="cabazo_error_offline">Could not reach the server.</string>
+    <string name="cabazo_error_unauthorized">The server no longer accepts this device. Unlink it and link it again.</string>
+    <string name="cabazo_error_schema_pending">A schema change is waiting for approval in Cabazo.</string>
+    <string name="cabazo_error_rejected">The server refused %1$d changes.</string>
+    <string name="cabazo_error_server">The server said: %1$s</string>
+    <string name="cabazo_error_invalid_url">That address is not valid.</string>
+    <string name="cabazo_error_expired">The code expired. Try again.</string>
+    <string name="cabazo_error_denied">Linking was refused in Cabazo.</string>
+    <string name="cabazo_error_generic">Could not complete: %1$s</string>
 </resources>

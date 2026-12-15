@@ -592,6 +592,51 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    // --- Cabazo sync -----------------------------------------------------------
+
+    /**
+     * Writes what came from the sync server in one edit, so the lists never show
+     * half of a pull. Only the synced keys are touched.
+     */
+    suspend fun applySyncEdits(edits: com.mateof.kanal.data.sync.SyncEdits) {
+        if (edits.isEmpty) return
+        context.dataStore.edit { prefs ->
+            if (edits.addFavorites.isNotEmpty() || edits.removeFavorites.isNotEmpty()) {
+                val all = decode<List<String>>(prefs[Keys.FAVORITES], emptyList()).toMutableSet()
+                all.removeAll(edits.removeFavorites)
+                all.addAll(edits.addFavorites)
+                prefs[Keys.FAVORITES] = json.encodeToString(all.toList())
+            }
+            if (edits.upsertHistory.isNotEmpty() || edits.removeHistory.isNotEmpty()) {
+                val incoming = edits.upsertHistory.associateBy { it.key }
+                val all = decode<List<HistoryItem>>(prefs[Keys.HISTORY], emptyList())
+                    .filterNot { it.key in edits.removeHistory || it.key in incoming }
+                prefs[Keys.HISTORY] = json.encodeToString(
+                    (all + incoming.values).sortedByDescending { it.playedAt }.take(MAX_HISTORY)
+                )
+            }
+            fun editSet(key: Preferences.Key<String>, add: Set<String>, remove: Set<String>) {
+                if (add.isEmpty() && remove.isEmpty()) return
+                val all = decode<List<String>>(prefs[key], emptyList()).toMutableSet()
+                all.removeAll(remove)
+                all.addAll(add)
+                prefs[key] = json.encodeToString(all.toList())
+            }
+            editSet(Keys.HIDDEN_CHANNELS, edits.addHiddenChannels, edits.removeHiddenChannels)
+            editSet(Keys.HIDDEN_CATEGORIES, edits.addHiddenCategories, edits.removeHiddenCategories)
+            edits.settings?.let { s ->
+                prefs[Keys.STREAM_FORMAT] = s.streamFormat.name
+                prefs[Keys.CHANNEL_SORT] = s.channelSort.name
+                prefs[Keys.SUBTITLES] = s.subtitlesEnabled
+                prefs[Keys.SUBTITLE_SIZE] = s.subtitleSize.name
+                prefs[Keys.SUBTITLE_LOOK] = s.subtitleLook.name
+                prefs[Keys.STILL_WATCHING] = s.stillWatching
+                prefs[Keys.SLEEP_MINUTES] = s.sleepTimerMinutes
+                prefs[Keys.EPG_DAYS] = s.epgDaysAhead
+            }
+        }
+    }
+
     val lastUpdateCheck: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_UPDATE_CHECK] ?: 0L }
     suspend fun setLastUpdateCheck(value: Long) = edit { it[Keys.LAST_UPDATE_CHECK] = value }
 
