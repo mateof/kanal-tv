@@ -223,8 +223,13 @@ con los nombres completos:
 
 En películas y series se añaden la pausa, los saltos de 10 segundos y **Velocidad**, que va
 pasando por 0,75×, 1×, 1,25×, 1,5× y 2× sin cerrar el menú. En los episodios, durante los
-primeros diez minutos, aparece además **Saltar la intro**, que avanza 85 segundos. En los
-canales en directo está [**Grabar**](peliculas-y-series.md#grabar-un-canal).
+primeros diez minutos, aparece además **Saltar la intro**, que avanza 85 segundos. Si la serie
+tiene un episodio después del que se está viendo, el menú ofrece **Siguiente episodio** en
+cualquier momento, y la tecla ⏭ del mando hace lo mismo. Al llegar a los créditos (el último
+minuto, o menos en episodios cortos) aparece en una esquina una tarjeta con el siguiente
+episodio: **OK** lo pone ya y **Atrás** la oculta; si se deja correr, al terminar empieza la
+cuenta atrás de siempre. En los canales en directo está
+[**Grabar**](peliculas-y-series.md#grabar-un-canal).
 
 ![Ficha de programa](img/ficha-programa.png)
 

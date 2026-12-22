@@ -203,6 +203,8 @@ data class PlayerUiState(
     val errorAccount: AccountStatus? = null,
     /** Counting down to the next episode, or null when nothing follows. */
     val nextUp: NextUp? = null,
+    val upcoming: NextUp? = null,
+    val upcomingDismissed: Boolean = false,
     /** Non-null while the stats overlay is on. */
     val stats: PlaybackStats? = null,
     val subtitleSize: SubtitleSize = SubtitleSize.NORMAL,
@@ -571,7 +573,32 @@ class PlayerViewModel @Inject constructor(
         loadGuide(playable)
         watchFavorites(playable)
         watchRecording(playable)
+        loadUpcoming(playable)
         startTicker()
+    }
+
+    private fun loadUpcoming(playable: Playable) {
+        _state.value = _state.value.copy(upcoming = null, upcomingDismissed = false)
+        if (playable.kind != ContentKind.SERIES || playable.sourceId.isBlank()) return
+        val current = source ?: return
+        viewModelScope.launch {
+            val episode = content.episode(current.id, playable.itemId) ?: return@launch
+            val next = content.episodeAfter(episode) ?: return@launch
+            if (_state.value.playable?.itemId != playable.itemId) return@launch
+            val label = next.title.ifBlank { "T${next.season}E${next.number}" }
+            _state.value = _state.value.copy(upcoming = NextUp(next.episodeId, label, 0))
+        }
+    }
+
+    fun playNextEpisode() {
+        val upcoming = _state.value.upcoming ?: return
+        recordProgress()
+        nextUpJob?.cancel()
+        nextUpJob = viewModelScope.launch { startEpisode(upcoming.episodeId) }
+    }
+
+    fun dismissUpcoming() {
+        _state.value = _state.value.copy(upcomingDismissed = true)
     }
 
     /**

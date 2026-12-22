@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,6 +80,7 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay10
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -252,6 +254,7 @@ fun PlayerScreen(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     // Set when OK opens the control bar, cleared when its key-up is swallowed.
     var swallowCentreUp by remember { mutableStateOf(false) }
+    var centreForNext by remember { mutableStateOf(false) }
     // Where the arrows have taken a film while watching. The player only goes
     // there once the key is let go: seeking on every repeat restarted the
     // download at each step, and the next repeat moved it again.
@@ -468,6 +471,11 @@ fun PlayerScreen(
         vm.cancelBrowse()
     }
 
+    val creditsWindow = (state.durationMs / 20).coerceIn(15_000L, 60_000L)
+    val creditsShown = state.upcoming != null && !state.upcomingDismissed && state.nextUp == null &&
+        !inPip && mode == Mode.Watching && state.playable?.isLive == false &&
+        state.durationMs > 0 && state.durationMs - state.positionMs <= creditsWindow
+
     fun goBack() {
         when (mode) {
             Mode.Tracks, Mode.Guide, Mode.Cast, Mode.Sleep, Mode.Record -> mode = Mode.Menu
@@ -480,6 +488,8 @@ fun PlayerScreen(
             // pressed, not on the next auto-hide tick. A channel being browsed
             // goes with it: the band and what it is reporting are one thing.
             Mode.Watching -> when {
+                creditsShown -> vm.dismissUpcoming()
+
                 state.browse != null -> {
                     vm.cancelBrowse()
                     osdVisible = false
@@ -700,6 +710,12 @@ fun PlayerScreen(
                     seekCommitAt = System.currentTimeMillis()
                     return@onKeyEvent true
                 }
+                val centreKey = event.key == Key.DirectionCenter || event.key == Key.Enter
+                if (event.type == KeyEventType.KeyUp && centreKey && centreForNext) {
+                    centreForNext = false
+                    vm.playNextEpisode()
+                    return@onKeyEvent true
+                }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
 
                 // The strip is a list of its own and answers the arrows itself;
@@ -761,8 +777,11 @@ fun PlayerScreen(
                             vm.seekTo(pending)
                             poke()
                         } else if (event.nativeKeyEvent.repeatCount > 0) {
+                            centreForNext = false
                             swallowCentreUp = true
                             openMenu()
+                        } else if (creditsShown) {
+                            centreForNext = true
                         } else {
                             // Confirms the channel being browsed; with nothing
                             // browsed it is just "show me what is on".
@@ -774,6 +793,15 @@ fun PlayerScreen(
 
                     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
                         vm.togglePlayPause(); poke(); true
+                    }
+
+                    Key.MediaNext, Key.MediaSkipForward -> {
+                        if (state.upcoming != null) {
+                            vm.playNextEpisode()
+                            true
+                        } else {
+                            false
+                        }
                     }
 
                     Key.Menu, Key.Info -> {
@@ -1041,6 +1069,14 @@ fun PlayerScreen(
                                 }
                             )
                         }
+                        state.upcoming?.let { upcoming ->
+                            add(
+                                MenuAction(
+                                    stringResource(R.string.player_next_episode),
+                                    Icons.Outlined.SkipNext
+                                ) { vm.playNextEpisode(); mode = Mode.Watching }
+                            )
+                        }
                         add(
                             MenuAction(
                                 stringResource(R.string.player_speed, speedLabel(state.speed)),
@@ -1181,6 +1217,23 @@ fun PlayerScreen(
                     }
                 }
             )
+        }
+
+        AnimatedVisibility(
+            visible = creditsShown,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 32.dp, bottom = if (osdVisible) 150.dp else 40.dp)
+        ) {
+            state.upcoming?.let { upcoming ->
+                NextEpisodeCard(
+                    title = upcoming.title,
+                    showHint = !isCompact,
+                    onClick = { vm.playNextEpisode() }
+                )
+            }
         }
 
         // Offered wherever the player happens to be: an episode ending is not
@@ -2033,4 +2086,48 @@ private fun Context.findActivity(): Activity? {
         current = current.baseContext
     }
     return null
+}
+
+@Composable
+private fun NextEpisodeCard(title: String, showHint: Boolean, onClick: () -> Unit) {
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier.widthIn(max = 360.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = KanalColors.Surface.copy(alpha = 0.94f),
+        restingBorderColor = KanalColors.Accent,
+        glow = false
+    ) {
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Icon(
+                Icons.Outlined.SkipNext,
+                contentDescription = null,
+                tint = KanalColors.Accent,
+                modifier = Modifier.size(34.dp)
+            )
+            Column {
+                Text(
+                    stringResource(R.string.player_next_episode),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = KanalColors.Accent
+                )
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = KanalColors.OnBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (showHint) stringResource(R.string.player_next_episode_hint) else stringResource(R.string.player_watch_now),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = KanalColors.OnSurfaceMuted
+                )
+            }
+        }
+    }
 }
