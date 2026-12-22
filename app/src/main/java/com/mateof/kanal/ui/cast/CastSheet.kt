@@ -97,7 +97,7 @@ fun CastSheet(
                 .heightIn(max = if (isCompact) 640.dp else 560.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(
-                    Brush.verticalGradient(0f to Color(0xFF16203A), 1f to Color(0xFF0B1120))
+                    Brush.verticalGradient(0f to KanalColors.SurfaceVariant, 1f to KanalColors.BackgroundElevated)
                 )
                 .padding(if (isCompact) 22.dp else 30.dp)
                 .focusGroup()

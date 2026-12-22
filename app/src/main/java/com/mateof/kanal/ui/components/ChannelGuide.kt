@@ -126,7 +126,7 @@ private fun GuideEntry(
         focusedScale = 1.0f
     ) { focused ->
         val contentColor = when {
-            focused -> Color(0xFF06231F)
+            focused -> KanalColors.OnAccent
             isLive -> KanalColors.OnBackground
             else -> KanalColors.OnSurfaceMuted
         }

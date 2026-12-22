@@ -666,4 +666,19 @@
     <string name="cabazo_error_expired">The code expired. Try again.</string>
     <string name="cabazo_error_denied">Linking was refused in Cabazo.</string>
     <string name="cabazo_error_generic">Could not complete: %1$s</string>
+
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_cinema">Cinema</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_sunset">Sunset</string>
+    <string name="theme_oled">Pure black</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_desc">The colours of the app. “Pure black” leaves the background off on OLED screens.</string>
+    <string name="settings_appearance">Language &amp; look</string>
+    <string name="detail_episodes_heading">Episodes</string>
+    <plurals name="detail_episodes">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
 </resources>

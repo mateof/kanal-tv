@@ -145,7 +145,7 @@ private fun NavRailItem(
             onFocusState = onFocusState
         ) { isFocused ->
             val tint = when {
-                isFocused -> Color(0xFF06231F)
+                isFocused -> KanalColors.OnAccent
                 selected -> KanalColors.Accent
                 else -> KanalColors.OnSurfaceMuted
             }
@@ -204,7 +204,7 @@ fun BottomNav(
                 focusedScale = 1.0f
             ) { isFocused ->
                 val tint = when {
-                    isFocused -> Color(0xFF06231F)
+                    isFocused -> KanalColors.OnAccent
                     selected -> KanalColors.Accent
                     else -> KanalColors.OnSurfaceFaint
                 }

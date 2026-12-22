@@ -666,4 +666,19 @@
     <string name="cabazo_error_expired">El código caducó. Vuelve a intentarlo.</string>
     <string name="cabazo_error_denied">Se rechazó la vinculación en Cabazo.</string>
     <string name="cabazo_error_generic">No se pudo completar: %1$s</string>
+
+    <string name="theme_ocean">Océano</string>
+    <string name="theme_cinema">Cine</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_forest">Bosque</string>
+    <string name="theme_sunset">Atardecer</string>
+    <string name="theme_oled">Negro puro</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_desc">Los colores de la aplicación. «Negro puro» deja el fondo apagado en las pantallas OLED.</string>
+    <string name="settings_appearance">Idioma y apariencia</string>
+    <string name="detail_episodes_heading">Episodios</string>
+    <plurals name="detail_episodes">
+        <item quantity="one">%d episodio</item>
+        <item quantity="other">%d episodios</item>
+    </plurals>
 </resources>

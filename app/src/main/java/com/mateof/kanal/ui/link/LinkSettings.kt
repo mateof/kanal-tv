@@ -290,7 +290,7 @@ fun SendSourcesSheet(vm: LinkSettingsViewModel = hiltViewModel()) {
                 .fillMaxWidth(if (isCompact) 0.94f else 0.7f)
                 .heightIn(max = if (isCompact) 680.dp else 600.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(0f to Color(0xFF16203A), 1f to Color(0xFF0B1120)))
+                .background(Brush.verticalGradient(0f to KanalColors.SurfaceVariant, 1f to KanalColors.BackgroundElevated))
                 // Taps inside must not reach the scrim and close the sheet.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(if (isCompact) 22.dp else 30.dp)

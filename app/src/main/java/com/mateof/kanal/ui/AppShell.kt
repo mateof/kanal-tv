@@ -133,7 +133,7 @@ private fun SleepWarning(remainingMs: Long, onCancel: () -> Unit, modifier: Modi
         modifier = modifier
             .padding(top = 24.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xE0161F33))
+            .background(KanalColors.SurfaceVariant.copy(alpha = 0.88f))
             .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -182,8 +182,8 @@ private fun StillWatching(secondsLeft: Int, onConfirm: () -> Unit) {
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.verticalGradient(
-                        0f to Color(0xFF16203A),
-                        1f to Color(0xFF0B1120)
+                        0f to KanalColors.SurfaceVariant,
+                        1f to KanalColors.BackgroundElevated
                     )
                 )
                 .padding(if (isCompact) 24.dp else 34.dp)

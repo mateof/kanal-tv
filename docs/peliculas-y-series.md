@@ -15,10 +15,19 @@ película o la serie que se abrió.
 
 ## Fichas
 
-La ficha de una película muestra carátula, sinopsis, año, duración, valoración, dirección y
-reparto, junto con los botones de reproducción y de favoritos.
+La ficha de una película muestra carátula, sinopsis, año, duración, valoración, géneros,
+dirección y reparto sobre la imagen de fondo de la película, que se mueve despacio. Si el panel
+no tiene fondo, se usa la carátula difuminada. Al abrirla, el foco está en **Reproducir** (o
+**Continuar**); debajo están **Añadir a favoritos**, **Enviar a…**, **Descargar** y **Volver**,
+que pasan a la línea siguiente si no caben, así que con el mando siempre se llega a todos.
 
-En las series se añade un selector de temporada y el listado de episodios correspondiente.
+En las series, la información y los botones quedan a la izquierda y los episodios a la
+derecha, con el selector de temporada encima. El foco empieza en el primer episodio, y la
+flecha izquierda lleva directamente a **Añadir a favoritos**. Al volver de un episodio, el foco
+vuelve a él. Los títulos de episodio que repiten el nombre de la serie se muestran sin él, y los
+episodios sin imagen usan la de la serie.
+
+En un móvil todo va en una sola columna: la imagen arriba y debajo la ficha y los episodios.
 
 Los metadatos proceden del panel. Su disponibilidad varía según el proveedor: los campos
 ausentes no se muestran. Kanal admite las variaciones habituales de formato, como valores

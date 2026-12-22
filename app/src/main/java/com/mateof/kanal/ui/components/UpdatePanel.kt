@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 import com.mateof.kanal.ui.theme.KanalColors
 
 data class UpdateUiState(
@@ -135,7 +134,7 @@ fun UpdateBanner(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF14243A))
+            .background(KanalColors.Surface)
             .padding(horizontal = 22.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

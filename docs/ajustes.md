@@ -14,6 +14,16 @@ Kanal está disponible en **galego, castellano e inglés**.
 
 Los formatos de fecha siguen el idioma seleccionado en la aplicación, no el del sistema.
 
+### Tema
+
+En la misma sección, **Idioma y apariencia**, se elige la paleta de colores de toda la
+aplicación: **Océano** (la de siempre, por defecto), **Cine**, **Aurora**, **Bosque**,
+**Atardecer** y **Negro puro**. Cada muestra enseña sus colores antes de elegirla, y el cambio
+se aplica al momento en todas las pantallas, diálogos incluidos.
+
+**Negro puro** deja el fondo totalmente negro, que en una pantalla OLED es lo mismo que
+apagado. El tema es de cada aparato: no viaja con la sincronización.
+
 ## Fuentes
 
 Alta, edición y eliminación de fuentes, y selección de la fuente activa mediante **Usar**. La

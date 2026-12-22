@@ -1,6 +1,7 @@
 package com.mateof.kanal.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -54,6 +56,7 @@ fun FocusableSurface(
     focusBorderColor: Color = KanalColors.Accent,
     restingBorderColor: Color = Color.Transparent,
     focusedScale: Float = 1.06f,
+    glow: Boolean = true,
     enabled: Boolean = true,
     onFocusState: (Boolean) -> Unit = {},
     /** Extra actions for this item; null leaves the long press doing nothing. */
@@ -78,6 +81,11 @@ fun FocusableSurface(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "surfaceScale"
     )
+    val glowElevation by animateDpAsState(
+        targetValue = if (focused && glow) 16.dp else 0.dp,
+        animationSpec = tween(180),
+        label = "surfaceGlow"
+    )
     val background by animateColorAsState(
         targetValue = when {
             focused -> focusedColor
@@ -101,6 +109,13 @@ fun FocusableSurface(
                     notifyFocus(state.isFocused)
                 }
             }
+            .then(
+                if (glowElevation > 0.dp) {
+                    Modifier.shadow(glowElevation, shape, clip = false, ambientColor = focusBorderColor, spotColor = focusBorderColor)
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
             .background(background)
             .border(
@@ -157,7 +172,7 @@ fun KanalChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = when {
-                focused -> Color(0xFF06231F)
+                focused -> KanalColors.OnAccent
                 selected -> Color.White
                 else -> KanalColors.OnSurfaceMuted
             },

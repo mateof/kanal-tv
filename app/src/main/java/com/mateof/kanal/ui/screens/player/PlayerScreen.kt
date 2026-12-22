@@ -1263,7 +1263,7 @@ private fun GuidePanel(
             .fillMaxHeight(0.94f)
             .padding(20.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF20B1120))
+            .background(KanalColors.BackgroundElevated.copy(alpha = 0.95f))
             .padding(22.dp)
             .focusRequester(focusRequester)
             .focusGroup()
@@ -1371,7 +1371,7 @@ private fun ChannelTile(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) KanalColors.SurfaceVariant else Color(0xB30B1120))
+            .background(if (selected) KanalColors.SurfaceVariant else KanalColors.BackgroundElevated.copy(alpha = 0.7f))
             .border(
                 BorderStroke(
                     width = if (selected) 3.dp else 1.dp,
@@ -1630,7 +1630,7 @@ private fun TrackPanel(
             .fillMaxHeight(0.92f)
             .padding(24.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF20B1120))
+            .background(KanalColors.BackgroundElevated.copy(alpha = 0.95f))
             .padding(24.dp)
             .focusRequester(focusRequester)
             .focusGroup()
@@ -1708,7 +1708,7 @@ private fun CastSheet(
             .fillMaxSize()
             .padding(24.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF20B1120))
+            .background(KanalColors.BackgroundElevated.copy(alpha = 0.95f))
             .padding(24.dp)
             .focusGroup()
     ) {
@@ -1829,7 +1829,7 @@ private fun TrackRow(option: TrackOption, onClick: () -> Unit) {
                 option.details,
             style = MaterialTheme.typography.bodySmall,
             color = when {
-                focused -> Color(0xFF06231F)
+                focused -> KanalColors.OnAccent
                 option.selected -> KanalColors.Accent
                 else -> KanalColors.OnSurfaceMuted
             },

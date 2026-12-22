@@ -21,7 +21,9 @@ import com.mateof.kanal.player.PlayerHandover
 import com.mateof.kanal.ui.AppShell
 import com.mateof.kanal.ui.KanalNavHost
 import com.mateof.kanal.ui.cast.CastPanelRequests
+import com.mateof.kanal.ui.theme.KanalColors
 import com.mateof.kanal.ui.theme.KanalTheme
+import com.mateof.kanal.ui.theme.palette
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -44,11 +46,22 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var mini: MiniPlayer
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        var themeReady = false
+        installSplashScreen().setKeepOnScreenCondition { !themeReady }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Nothing here is worth letting the panel sleep over a long film.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        lifecycleScope.launch {
+            prefs.settings
+                .map { it.theme }
+                .distinctUntilChanged()
+                .collect { theme ->
+                    KanalColors.palette = theme.palette
+                    themeReady = true
+                }
+        }
 
         lifecycleScope.launch {
             prefs.settings

@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,8 +202,8 @@ fun DeviceRow(
         color = KanalColors.Surface,
         focusedColor = KanalColors.Accent
     ) { focused ->
-        val main = if (focused) Color(0xFF06231F) else KanalColors.OnBackground
-        val muted = if (focused) Color(0xFF0B3A33) else KanalColors.OnSurfaceMuted
+        val main = if (focused) KanalColors.OnAccent else KanalColors.OnBackground
+        val muted = if (focused) KanalColors.OnAccent.copy(alpha = 0.75f) else KanalColors.OnSurfaceMuted
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

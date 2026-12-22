@@ -4,6 +4,7 @@ import com.mateof.kanal.R
 import com.mateof.kanal.core.UiText
 import com.mateof.kanal.core.asArrayOrEmpty
 import com.mateof.kanal.core.asObject
+import com.mateof.kanal.core.firstImage
 import com.mateof.kanal.core.bool
 import com.mateof.kanal.core.double
 import com.mateof.kanal.core.firstStr
@@ -19,6 +20,7 @@ import com.mateof.kanal.data.db.EpgEntity
 import com.mateof.kanal.data.db.EpisodeEntity
 import com.mateof.kanal.data.db.KanalDatabase
 import com.mateof.kanal.data.db.MovieEntity
+import com.mateof.kanal.data.db.SeriesDetailEntity
 import com.mateof.kanal.data.db.SeriesEntity
 import com.mateof.kanal.data.epg.XmltvParser
 import com.mateof.kanal.data.m3u.M3uEntry
@@ -301,6 +303,14 @@ class SyncRepository @Inject constructor(
                 }
             }
             if (episodes.isNotEmpty()) db.episodes().replaceSeries(source.id, seriesId, episodes)
+            db.episodes().upsertDetail(
+                SeriesDetailEntity(
+                    sourceId = source.id,
+                    seriesId = seriesId,
+                    backdrop = info["info"].asObject()?.firstImage("backdrop_path", "cover_big", "cover").orEmpty(),
+                    fetchedAt = System.currentTimeMillis()
+                )
+            )
             logger.d("Sync", "Serie $seriesId: ${episodes.size} episodios")
             episodes.size
         }

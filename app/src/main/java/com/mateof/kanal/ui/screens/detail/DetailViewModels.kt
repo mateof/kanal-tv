@@ -6,6 +6,7 @@ import com.mateof.kanal.R
 import com.mateof.kanal.core.UiText
 import com.mateof.kanal.core.asObject
 import com.mateof.kanal.core.double
+import com.mateof.kanal.core.firstImage
 import com.mateof.kanal.core.firstStr
 import com.mateof.kanal.core.int
 import com.mateof.kanal.core.log.FileLogger
@@ -112,7 +113,7 @@ class MovieDetailViewModel @Inject constructor(
                     genre = details.firstStr("genre").ifBlank { movie.categoryName },
                     releaseDate = details.firstStr("releasedate", "release_date"),
                     durationSecs = details.int("duration_secs"),
-                    backdrop = details.firstStr("movie_image", "cover_big", "backdrop_path"),
+                    backdrop = details.firstImage("backdrop_path", "movie_image", "cover_big"),
                     rating = details.double("rating").takeIf { it > 0 } ?: movie.rating
                 )
             }
@@ -172,6 +173,7 @@ data class SeriesDetailState(
     val seasons: List<Int> = emptyList(),
     val selectedSeason: Int = 1,
     val episodes: List<EpisodeEntity> = emptyList(),
+    val backdrop: String = "",
     val isFavorite: Boolean = false,
     val loading: Boolean = true,
     val error: UiText? = null
@@ -250,18 +252,25 @@ class SeriesDetailViewModel @Inject constructor(
 
             // Xtream only lists series in the catalogue; episodes need a second call.
             var episodes = content.episodes(source.id, seriesId).first()
+            var backdrop = content.seriesBackdrop(source.id, seriesId)
             if (episodes.isEmpty() && source.type == SourceType.XTREAM) {
                 sync.loadSeriesEpisodes(source, seriesId)
                 episodes = content.episodes(source.id, seriesId).first()
+                backdrop = content.seriesBackdrop(source.id, seriesId)
             }
             val seasons = episodes.map { it.season }.distinct().sorted()
             _state.value = _state.value.copy(
                 episodes = episodes,
+                backdrop = backdrop.orEmpty(),
                 seasons = seasons,
                 selectedSeason = seasons.firstOrNull() ?: 1,
                 loading = false,
                 error = if (episodes.isEmpty()) UiText(R.string.detail_no_episodes) else null
             )
+            if (backdrop == null && episodes.isNotEmpty() && source.type == SourceType.XTREAM) {
+                runCatching { sync.loadSeriesEpisodes(source, seriesId) }
+                content.seriesBackdrop(source.id, seriesId)?.let { _state.value = _state.value.copy(backdrop = it) }
+            }
         }
     }
 

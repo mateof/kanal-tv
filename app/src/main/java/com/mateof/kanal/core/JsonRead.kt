@@ -67,3 +67,16 @@ fun JsonObject.firstLong(vararg keys: String, fallback: Long = 0L): Long {
     }
     return fallback
 }
+
+fun JsonObject.firstImage(vararg keys: String): String {
+    for (key in keys) {
+        val value = when (val raw = this[key]) {
+            is JsonArray -> raw.firstNotNullOfOrNull { item ->
+                (item as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.takeIf { it.isNotBlank() && it != "null" }
+            }.orEmpty()
+            else -> str(key)
+        }
+        if (value.isNotBlank()) return value
+    }
+    return ""
+}

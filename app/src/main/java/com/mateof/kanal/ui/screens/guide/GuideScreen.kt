@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -316,7 +315,7 @@ private fun ChannelLabel(
             Text(
                 channel.name,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (focused) Color(0xFF06231F) else KanalColors.OnBackground,
+                color = if (focused) KanalColors.OnAccent else KanalColors.OnBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -404,7 +403,7 @@ private fun ProgrammeBlock(
                 programme.title,
                 style = MaterialTheme.typography.labelMedium,
                 color = when {
-                    focused -> Color(0xFF06231F)
+                    focused -> KanalColors.OnAccent
                     isLive -> KanalColors.OnBackground
                     else -> KanalColors.OnSurfaceMuted
                 },
@@ -414,7 +413,7 @@ private fun ProgrammeBlock(
             Text(
                 formatClock(programme.start),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (focused) Color(0xFF0B3E37) else KanalColors.OnSurfaceFaint,
+                color = if (focused) KanalColors.OnAccent.copy(alpha = 0.75f) else KanalColors.OnSurfaceFaint,
                 maxLines = 1
             )
         }

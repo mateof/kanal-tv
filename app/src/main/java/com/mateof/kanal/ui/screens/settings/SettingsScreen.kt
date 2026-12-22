@@ -2,6 +2,14 @@ package com.mateof.kanal.ui.screens.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Brush
+import com.mateof.kanal.data.prefs.AppTheme
+import com.mateof.kanal.ui.components.FocusableSurface
+import com.mateof.kanal.ui.theme.palette
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,7 +123,7 @@ fun SettingsScreen(
     // them to reach the last. They were already grouped; the groups are now the
     // way in, with the heading and whatever is running kept in sight above.
     val sections = listOf(
-        stringResource(R.string.language),
+        stringResource(R.string.settings_appearance),
         stringResource(R.string.settings_sources),
         stringResource(R.string.settings_playback),
         stringResource(R.string.settings_guide_content),
@@ -188,6 +196,9 @@ fun SettingsScreen(
                 selectedIndex = AppLanguage.entries.indexOf(settings.language),
                 onSelect = { vm.setLanguage(AppLanguage.entries[it]) }
             )
+        }
+        item {
+            ThemePicker(selected = settings.theme, onSelect = vm::setTheme)
         }
 
         }
@@ -871,6 +882,75 @@ private fun OptionRow(
             options.forEachIndexed { index, label ->
                 KanalChip(label = label, selected = index == selectedIndex, onClick = { onSelect(index) })
             }
+        }
+    }
+}
+
+@Composable
+private fun ThemePicker(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall, color = KanalColors.OnBackground)
+        Text(stringResource(R.string.settings_theme_desc), style = MaterialTheme.typography.bodySmall, color = KanalColors.OnSurfaceFaint)
+        Spacer(Modifier.height(12.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            AppTheme.entries.forEach { theme ->
+                ThemeSwatch(theme = theme, selected = theme == selected, onClick = { onSelect(theme) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val palette = theme.palette
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier.width(150.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        focusedColor = palette.surfaceVariant,
+        focusBorderColor = palette.accent,
+        restingBorderColor = if (selected) palette.accent else palette.outline,
+        focusedScale = 1.06f
+    ) { focused ->
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(70.dp)
+                    .background(Brush.linearGradient(listOf(palette.glow, palette.background)))
+            ) {
+                Row(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(palette.accent))
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(palette.secondary))
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(palette.surfaceVariant))
+                }
+                if (selected) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(22.dp)
+                    )
+                }
+            }
+            Text(
+                stringResource(theme.labelRes),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (focused || selected) palette.accent else KanalColors.OnBackground,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+            )
         }
     }
 }

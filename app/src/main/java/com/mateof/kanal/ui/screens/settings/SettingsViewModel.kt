@@ -10,6 +10,7 @@ import com.mateof.kanal.core.UiText
 import com.mateof.kanal.core.log.FileLogger
 import com.mateof.kanal.data.db.KanalDatabase
 import com.mateof.kanal.data.model.Source
+import com.mateof.kanal.data.prefs.AppTheme
 import com.mateof.kanal.data.prefs.SubtitleLook
 import com.mateof.kanal.data.prefs.SubtitleSize
 import com.mateof.kanal.data.repo.ContentRepository
@@ -245,6 +246,8 @@ class SettingsViewModel @Inject constructor(
     fun setSubtitleSize(value: SubtitleSize) = viewModelScope.launch { prefs.setSubtitleSize(value) }
 
     fun setSubtitleLook(value: SubtitleLook) = viewModelScope.launch { prefs.setSubtitleLook(value) }
+
+    fun setTheme(value: AppTheme) = viewModelScope.launch { prefs.setTheme(value) }
 
     fun setFillMissingLogos(value: Boolean) = viewModelScope.launch {
         prefs.setFillMissingLogos(value)

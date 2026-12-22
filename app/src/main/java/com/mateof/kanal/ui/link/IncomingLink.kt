@@ -110,7 +110,7 @@ fun IncomingSourcesDialog(
                 .widthIn(max = if (isCompact) 560.dp else 720.dp)
                 .fillMaxWidth(if (isCompact) 0.94f else 0.6f)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(0f to Color(0xFF16203A), 1f to Color(0xFF0B1120)))
+                .background(Brush.verticalGradient(0f to KanalColors.SurfaceVariant, 1f to KanalColors.BackgroundElevated))
                 .padding(if (isCompact) 22.dp else 30.dp)
                 .focusGroup()
         ) {

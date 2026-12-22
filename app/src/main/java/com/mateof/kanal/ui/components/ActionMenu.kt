@@ -107,7 +107,7 @@ fun ActionMenu(
                 .heightIn(max = 560.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(
-                    Brush.verticalGradient(0f to Color(0xFF16203A), 1f to Color(0xFF0B1120))
+                    Brush.verticalGradient(0f to KanalColors.SurfaceVariant, 1f to KanalColors.BackgroundElevated)
                 )
                 // A tap on the card is not a tap outside it, and must not reach
                 // the scrim behind and close what was just opened.
@@ -162,7 +162,7 @@ private fun ActionRow(action: MenuAction, modifier: Modifier = Modifier) {
         focusedScale = 1.0f
     ) { focused ->
         val content = when {
-            focused -> Color(0xFF06231F)
+            focused -> KanalColors.OnAccent
             action.active -> KanalColors.Accent
             else -> KanalColors.OnBackground
         }

@@ -227,7 +227,7 @@ fun WatchersMark(count: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xE60B1F1C))
+            .background(KanalColors.BackgroundElevated.copy(alpha = 0.9f))
             .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -283,7 +283,7 @@ fun ContinueCard(
                         .background(
                             Brush.verticalGradient(
                                 0.5f to Color.Transparent,
-                                1f to Color(0xE60A0E17)
+                                1f to KanalColors.Background.copy(alpha = 0.9f)
                             )
                         )
                 )

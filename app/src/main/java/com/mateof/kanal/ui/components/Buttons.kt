@@ -27,7 +27,9 @@ fun KanalButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     tone: ButtonTone = ButtonTone.Neutral,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    large: Boolean = false
 ) {
     val resting = when (tone) {
         ButtonTone.Primary -> KanalColors.AccentDim
@@ -43,31 +45,36 @@ fun KanalButton(
     FocusableSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(50),
         color = if (enabled) resting else KanalColors.Surface,
         focusedColor = focusedBackground,
-        focusedScale = 1.04f,
-        restingBorderColor = KanalColors.Outline,
+        focusedScale = if (large) 1.06f else 1.05f,
+        restingBorderColor = if (selected) KanalColors.Accent else KanalColors.Outline,
         enabled = enabled
     ) { focused ->
         val content = when {
             !enabled -> KanalColors.OnSurfaceFaint
             focused && tone == ButtonTone.Danger -> Color.White
-            focused -> Color(0xFF06231F)
+            focused -> KanalColors.OnAccent
             else -> KanalColors.OnBackground
         }
+        val iconTint = if (selected && !focused && enabled) KanalColors.Accent else content
         Row(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 22.dp, vertical = 13.dp),
+                .padding(horizontal = if (large) 30.dp else 22.dp, vertical = if (large) 16.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(if (large) 22.dp else 18.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = content)
+            Text(
+                text,
+                style = if (large) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
+                color = content
+            )
         }
     }
 }

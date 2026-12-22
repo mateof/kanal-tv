@@ -41,6 +41,8 @@ de programación **XMLTV**.
 - **Búsqueda** sobre canales, películas y series, sin distinguir mayúsculas ni acentos.
 - **Interfaz en galego, castellano e inglés**, con selección automática según el idioma del
   aparato.
+- **Seis temas de color**, entre ellos uno en negro puro para pantallas OLED, y fichas de
+  películas y series con la imagen de fondo a pantalla completa.
 - **Tolerancia a interrupciones**: reconexión automática ante cortes de la emisión y prueba
   de contenedores alternativos cuando un canal no responde.
 - **Envío a otro aparato** de la red mediante DLNA/UPnP, sin necesidad de Chromecast ni de

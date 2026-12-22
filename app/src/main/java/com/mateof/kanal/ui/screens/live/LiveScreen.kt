@@ -587,7 +587,7 @@ private fun CategoryRow(label: String, selected: Boolean, onClick: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             color = when {
-                isFocused -> Color(0xFF06231F)
+                isFocused -> KanalColors.OnAccent
                 selected -> KanalColors.Accent
                 else -> KanalColors.OnSurfaceMuted
             },

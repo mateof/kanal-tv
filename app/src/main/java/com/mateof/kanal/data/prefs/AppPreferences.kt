@@ -72,6 +72,15 @@ enum class SubtitleLook(@StringRes val labelRes: Int) {
     YELLOW(R.string.subtitle_look_yellow)
 }
 
+enum class AppTheme(@StringRes val labelRes: Int) {
+    OCEAN(R.string.theme_ocean),
+    CINEMA(R.string.theme_cinema),
+    AURORA(R.string.theme_aurora),
+    FOREST(R.string.theme_forest),
+    SUNSET(R.string.theme_sunset),
+    OLED(R.string.theme_oled)
+}
+
 enum class BufferProfile(
     @StringRes val labelRes: Int,
     val minBufferMs: Int,
@@ -86,6 +95,7 @@ enum class BufferProfile(
 
 data class Settings(
     val language: AppLanguage = AppLanguage.AUTO,
+    val theme: AppTheme = AppTheme.OCEAN,
     val streamFormat: StreamFormat = StreamFormat.TS,
     val previewEnabled: Boolean = true,
     val keepLastChannel: Boolean = true,
@@ -177,6 +187,7 @@ class AppPreferences @Inject constructor(
         val AUTO_SYNC_HOURS = intPreferencesKey("auto_sync_hours")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val LANGUAGE = stringPreferencesKey("language")
+        val THEME = stringPreferencesKey("theme")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
         val STILL_WATCHING = booleanPreferencesKey("still_watching")
         val SUBTITLES = booleanPreferencesKey("subtitles_enabled")
@@ -334,6 +345,9 @@ class AppPreferences @Inject constructor(
             subtitleSize = prefs[Keys.SUBTITLE_SIZE]?.let { name ->
                 SubtitleSize.entries.firstOrNull { it.name == name }
             } ?: SubtitleSize.NORMAL,
+            theme = prefs[Keys.THEME]?.let { name ->
+                AppTheme.entries.firstOrNull { it.name == name }
+            } ?: AppTheme.OCEAN,
             subtitleLook = prefs[Keys.SUBTITLE_LOOK]?.let { name ->
                 SubtitleLook.entries.firstOrNull { it.name == name }
             } ?: SubtitleLook.OUTLINED,
@@ -531,6 +545,8 @@ class AppPreferences @Inject constructor(
     suspend fun setSubtitleSize(value: SubtitleSize) = edit { it[Keys.SUBTITLE_SIZE] = value.name }
 
     suspend fun setSubtitleLook(value: SubtitleLook) = edit { it[Keys.SUBTITLE_LOOK] = value.name }
+
+    suspend fun setTheme(value: AppTheme) = edit { it[Keys.THEME] = value.name }
 
     /**
      * Televisions added by hand, kept between sessions: the ones that need it

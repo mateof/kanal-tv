@@ -179,6 +179,9 @@ class ContentRepository @Inject constructor(
     suspend fun seriesById(sourceId: String, seriesId: String): SeriesEntity? =
         db.series().byId(sourceId, seriesId)
 
+    suspend fun seriesBackdrop(sourceId: String, seriesId: String): String? =
+        db.episodes().detail(sourceId, seriesId)?.backdrop
+
     suspend fun episode(sourceId: String, episodeId: String): EpisodeEntity? =
         db.episodes().byId(sourceId, episodeId)
 
