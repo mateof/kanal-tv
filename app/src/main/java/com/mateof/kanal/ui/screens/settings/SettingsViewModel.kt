@@ -130,8 +130,10 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() = viewModelScope.launch {
         _busy.value = true
         withContext(Dispatchers.IO) { db.clearAllTables() }
-        _message.value = UiText(R.string.msg_cache_cleared)
+        prefs.forgetSyncTimes()
         _busy.value = false
+        syncNow().join()
+        if (_message.value == null) _message.value = UiText(R.string.msg_cache_cleared)
     }
 
     fun clearHistory() = viewModelScope.launch {

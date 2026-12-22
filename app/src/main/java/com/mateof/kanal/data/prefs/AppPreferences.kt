@@ -289,6 +289,14 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun forgetSyncTimes() {
+        context.dataStore.edit { prefs ->
+            val all = decode<List<Source>>(prefs[Keys.SOURCES], emptyList())
+                .map { it.copy(lastSyncAt = 0L, lastEpgSyncAt = 0L) }
+            prefs[Keys.SOURCES] = json.encodeToString(all)
+        }
+    }
+
     // --- Favourites ----------------------------------------------------------
 
     val favorites: Flow<Set<String>> = context.dataStore.data.map { prefs ->
