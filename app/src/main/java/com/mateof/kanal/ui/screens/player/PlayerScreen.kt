@@ -67,7 +67,12 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.Forward10
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.StopCircle
+import com.mateof.kanal.data.model.ContentKind
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Pause
@@ -164,7 +169,13 @@ private const val OSD_TIMEOUT_MS = 6_000L
  * never moves and, on a remote with no MENU key, there is no way in at all.
  * So the modes are explicit and only [Mode.Watching] consumes the arrows.
  */
-private enum class Mode { Watching, Menu, Channels, Tracks, Guide, Cast, Sleep }
+private enum class Mode { Watching, Menu, Channels, Tracks, Guide, Cast, Sleep, Record }
+
+private val RECORD_PRESETS = listOf(30, 60, 90, 120, 180)
+private const val SKIP_INTRO_WINDOW_MS = 10 * 60_000L
+
+private fun speedLabel(speed: Float): String =
+    if (speed % 1f == 0f) "${speed.toInt()}×" else "${speed.toString().trimEnd('0')}×"
 
 /**
  * How long landscape is enforced after the gesture asks for it, before the
@@ -261,6 +272,11 @@ fun PlayerScreen(
     var detail by remember { mutableStateOf<ProgrammeDetail?>(null) }
 
     val context = LocalContext.current
+    LaunchedEffect(state.recordMessage) {
+        val text = state.recordMessage ?: return@LaunchedEffect
+        android.widget.Toast.makeText(context, text.resolve(context), android.widget.Toast.LENGTH_LONG).show()
+        vm.clearRecordMessage()
+    }
     val activity = remember(context) { context.findActivity() }
     val swipeThreshold = with(LocalDensity.current) { 110.dp.toPx() }
     val hintThreshold = with(LocalDensity.current) { PlayerGestures.HintTravelDp.toPx() }
@@ -431,7 +447,7 @@ fun PlayerScreen(
             // The strip is driven by the arrows at the root, not by focus.
             Mode.Watching, Mode.Channels -> stageFocus
             // These anchor their own first row as they appear.
-            Mode.Menu, Mode.Sleep -> return@LaunchedEffect
+            Mode.Menu, Mode.Sleep, Mode.Record -> return@LaunchedEffect
             Mode.Tracks -> tracksFocus
             Mode.Guide -> guideFocus
             Mode.Cast -> castFocus
@@ -454,7 +470,7 @@ fun PlayerScreen(
 
     fun goBack() {
         when (mode) {
-            Mode.Tracks, Mode.Guide, Mode.Cast, Mode.Sleep -> mode = Mode.Menu
+            Mode.Tracks, Mode.Guide, Mode.Cast, Mode.Sleep, Mode.Record -> mode = Mode.Menu
             Mode.Channels -> {
                 vm.cancelBrowse()
                 mode = Mode.Watching
@@ -1018,6 +1034,34 @@ fun PlayerScreen(
                                 vm.seekBy(10_000); mode = Mode.Watching; poke()
                             }
                         )
+                        if (playable.kind == ContentKind.SERIES && state.positionMs < SKIP_INTRO_WINDOW_MS) {
+                            add(
+                                MenuAction(stringResource(R.string.player_skip_intro), Icons.Outlined.FastForward) {
+                                    vm.skipIntro(); mode = Mode.Watching; poke()
+                                }
+                            )
+                        }
+                        add(
+                            MenuAction(
+                                stringResource(R.string.player_speed, speedLabel(state.speed)),
+                                Icons.Outlined.Speed,
+                                active = state.speed != 1f
+                            ) { vm.cycleSpeed() }
+                        )
+                    }
+                    if (playable != null && playable.isLive && playable.sourceId.isNotBlank() && playable.kind == ContentKind.LIVE && !playable.itemId.contains('@')) {
+                        val recording = state.recording
+                        add(
+                            if (recording != null) {
+                                MenuAction(stringResource(R.string.recording_stop), Icons.Outlined.StopCircle, active = true) {
+                                    vm.stopRecording(); mode = Mode.Watching
+                                }
+                            } else {
+                                MenuAction(stringResource(R.string.recording_record), Icons.Outlined.FiberManualRecord) {
+                                    mode = Mode.Record
+                                }
+                            }
+                        )
                     }
                     if (state.canFavorite) {
                         add(
@@ -1161,6 +1205,30 @@ fun PlayerScreen(
 
         // Presets only: the point of reaching for this mid-film is not to do
         // arithmetic. The exact minute lives in Ajustes for whoever wants it.
+        if (mode == Mode.Record && !inPip) {
+            ActionMenu(
+                title = stringResource(R.string.recording_record),
+                subtitle = stringResource(R.string.recording_hint),
+                onDismiss = { mode = Mode.Menu },
+                actions = buildList {
+                    state.now?.let { programme ->
+                        add(
+                            MenuAction(stringResource(R.string.recording_until_end, programme.title), Icons.Outlined.FiberManualRecord) {
+                                vm.record(RECORD_UNTIL_END); mode = Mode.Watching
+                            }
+                        )
+                    }
+                    RECORD_PRESETS.forEach { minutes ->
+                        add(
+                            MenuAction(stringResource(R.string.settings_sleep_minutes, minutes), Icons.Outlined.Timer) {
+                                vm.record(minutes); mode = Mode.Watching
+                            }
+                        )
+                    }
+                }
+            )
+        }
+
         if (mode == Mode.Sleep && !inPip) {
             ActionMenu(
                 title = stringResource(R.string.settings_sleep_timer),

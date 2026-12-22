@@ -1,7 +1,10 @@
 package com.mateof.kanal.data.download
 
 import android.content.ContentValues
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -61,10 +64,14 @@ class DownloadStorage @Inject constructor(
     }
 
     private fun createLegacy(item: DownloadItem): DownloadTarget {
-        val dir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            FOLDER
-        )
+        val canWriteShared = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        val root = if (canWriteShared) {
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        } else {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        }
+        val dir = File(root, FOLDER)
         if (!dir.exists() && !dir.mkdirs()) error("No se pudo crear la carpeta $FOLDER.")
         val file = File(dir, item.fileName)
         return DownloadTarget(Uri.fromFile(file).toString(), if (file.exists()) file.length() else 0L)

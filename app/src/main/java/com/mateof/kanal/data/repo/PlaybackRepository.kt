@@ -167,6 +167,11 @@ class PlaybackRepository @Inject constructor(
         SourceType.XTREAM -> XtreamUrls.episode(source, episode.episodeId, episode.containerExtension)
     }
 
+    fun remoteLiveUrl(source: Source, channel: ChannelEntity): String = when (source.type) {
+        SourceType.M3U -> channel.url
+        SourceType.XTREAM -> XtreamUrls.live(source, channel.streamId, StreamFormat.TS.extension)
+    }
+
     suspend fun forMovie(source: Source, movie: MovieEntity): Playable {
         val remote = remoteMovieUrl(source, movie)
         // A downloaded copy wins, with the provider kept as the fallback the

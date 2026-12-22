@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material.icons.outlined.Download
@@ -34,6 +35,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.mateof.kanal.R
+import com.mateof.kanal.data.model.ContentKind
+import com.mateof.kanal.launcher.DeepLink
+import com.mateof.kanal.launcher.LinkTarget
+import com.mateof.kanal.ui.screens.search.SearchLaunch
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.mateof.kanal.ui.link.IncomingLinkViewModel
@@ -58,6 +63,8 @@ import com.mateof.kanal.ui.screens.logs.LogsScreen
 import com.mateof.kanal.ui.screens.player.MiniPlayerOverlay
 import androidx.compose.ui.unit.dp
 import com.mateof.kanal.ui.screens.player.PlayerScreen
+import com.mateof.kanal.ui.screens.profiles.ProfilesScreen
+import com.mateof.kanal.ui.screens.profiles.ProfilesViewModel
 import com.mateof.kanal.ui.screens.search.SearchScreen
 import com.mateof.kanal.ui.screens.settings.SettingsScreen
 import com.mateof.kanal.ui.screens.setup.SetupScreen
@@ -78,6 +85,9 @@ object Routes {
     const val SETTINGS = "settings"
     const val LOGS = "logs"
     const val CAST = "cast"
+    const val PROFILES = "profiles"
+
+    fun profiles(startup: Boolean) = "profiles?startup=$startup"
 
     fun setup(sourceId: String = "") = "setup?sourceId=$sourceId"
     fun movieDetail(id: String) = "movie/$id"
@@ -102,6 +112,8 @@ private val RAIL_ITEMS = listOf(
     NavItem(Routes.SETTINGS, R.string.nav_settings, Icons.Outlined.Settings)
 )
 
+private val PROFILE_ITEM = NavItem(Routes.PROFILES, R.string.nav_profile, Icons.Outlined.AccountCircle)
+
 /** Only on the rail while something is on another device. */
 private val CAST_ITEM = NavItem(Routes.CAST, R.string.nav_cast, Icons.Outlined.CastConnected)
 
@@ -119,6 +131,25 @@ fun KanalNavHost() {
         if (currentRoute == Routes.GATE || currentRoute.startsWith(Routes.SETUP)) return@LaunchedEffect
         CastPanelRequests.consume()
         if (currentRoute != Routes.CAST) nav.navigate(Routes.CAST) { launchSingleTop = true }
+    }
+
+    val linkRequest by DeepLink.requests.collectAsStateWithLifecycle()
+    LaunchedEffect(linkRequest, currentRoute) {
+        val target = linkRequest ?: return@LaunchedEffect
+        if (currentRoute == null || currentRoute == Routes.GATE || currentRoute.startsWith(Routes.SETUP) || currentRoute.startsWith(Routes.PROFILES)) return@LaunchedEffect
+        DeepLink.consume()
+        when (target) {
+            is LinkTarget.Detail -> nav.openDetail(target.kind, target.id)
+            is LinkTarget.Play -> {
+                if (currentRoute.startsWith("player/")) nav.popBackStack()
+                nav.navigate(Routes.player(target.kind.name, target.id))
+            }
+            LinkTarget.Favorites -> nav.navigateTop(Routes.FAVORITES)
+            is LinkTarget.Search -> {
+                SearchLaunch.pending.value = target.query to target.voice
+                if (currentRoute != Routes.SEARCH) nav.navigateTop(Routes.SEARCH)
+            }
+        }
     }
 
     // Another device with Kanal sent something to play, or took it back.
@@ -161,7 +192,26 @@ fun KanalNavHost() {
         composable(Routes.GATE) {
             GateScreen(
                 onNeedsSetup = { nav.navigate(Routes.setup()) { popUpTo(Routes.GATE) { inclusive = true } } },
-                onReady = { nav.navigate(Routes.HOME) { popUpTo(Routes.GATE) { inclusive = true } } }
+                onReady = { askProfile ->
+                    nav.navigate(if (askProfile) Routes.profiles(true) else Routes.HOME) { popUpTo(Routes.GATE) { inclusive = true } }
+                }
+            )
+        }
+
+        composable(
+            route = "profiles?startup={startup}",
+            arguments = listOf(navArgument("startup") { type = NavType.BoolType; defaultValue = false })
+        ) { entry ->
+            val startup = entry.arguments?.getBoolean("startup") == true
+            ProfilesScreen(
+                startup = startup,
+                onDone = {
+                    if (startup) {
+                        nav.navigate(Routes.HOME) { popUpTo(0) { inclusive = true } }
+                    } else {
+                        nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                    }
+                }
             )
         }
 
@@ -302,7 +352,8 @@ fun KanalNavHost() {
             MovieDetailScreen(
                 movieId = entry.arguments?.getString("movieId").orEmpty(),
                 onPlay = { id -> nav.navigate(Routes.player("MOVIE", id)) },
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onOpenSimilar = { kind, id -> nav.openDetail(kind, id) }
             )
         }
 
@@ -313,7 +364,8 @@ fun KanalNavHost() {
             SeriesDetailScreen(
                 seriesId = entry.arguments?.getString("seriesId").orEmpty(),
                 onPlayEpisode = { id -> nav.navigate(Routes.player("SERIES", id)) },
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onOpenSimilar = { kind, id -> nav.openDetail(kind, id) }
             )
         }
 
@@ -359,10 +411,18 @@ private fun WithRail(
 ) {
     val castVm: CastBarViewModel = hiltViewModel()
     val cast by castVm.session.collectAsStateWithLifecycle()
+    val profilesVm: ProfilesViewModel = hiltViewModel()
+    val profiles by profilesVm.profiles.collectAsStateWithLifecycle()
+    val activeProfile by profilesVm.active.collectAsStateWithLifecycle()
+    val railItems = buildList {
+        addAll(if (activeProfile?.kids == true) RAIL_ITEMS.filterNot { it.route == Routes.SETTINGS } else RAIL_ITEMS)
+        if (profiles.size > 1) add(PROFILE_ITEM)
+    }
     val openPanel = { nav.navigate(Routes.CAST) { launchSingleTop = true } }
     val onSelect: (String) -> Unit = { route ->
         when (route) {
             Routes.CAST -> openPanel()
+            Routes.PROFILES -> nav.navigate(Routes.profiles(false)) { launchSingleTop = true }
             selected -> Unit
             else -> nav.navigateTop(route)
         }
@@ -376,7 +436,7 @@ private fun WithRail(
             // Nine destinations already fill the bottom bar; the transmission
             // gets a strip of its own, which also has room for the speed.
             cast?.let { CastBar(it, onOpen = openPanel) }
-            BottomNav(RAIL_ITEMS, selected, onSelect)
+            BottomNav(railItems, selected, onSelect)
         }
     } else {
         // Where the arrow keys land when they leave the rail. Without this,
@@ -388,7 +448,7 @@ private fun WithRail(
         val contentEntry = remember { FocusRequester() }
         Row(Modifier.fillMaxSize()) {
             NavRail(
-                items = if (cast != null) RAIL_ITEMS + CAST_ITEM else RAIL_ITEMS,
+                items = if (cast != null) railItems + CAST_ITEM else railItems,
                 selectedRoute = selected,
                 onSelect = onSelect,
                 modifier = Modifier.focusProperties { right = contentEntry }
@@ -406,6 +466,10 @@ private fun WithRail(
             ) { content() }
         }
     }
+}
+
+private fun NavHostController.openDetail(kind: ContentKind, id: String) {
+    navigate(if (kind == ContentKind.MOVIE) Routes.movieDetail(id) else Routes.seriesDetail(id))
 }
 
 /** Top-level tabs replace each other instead of stacking up. */

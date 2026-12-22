@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.mateof.kanal.launcher.HomeChannels
 import javax.inject.Inject
 import javax.inject.Provider
 
@@ -34,6 +35,7 @@ class KanalApp : Application(), ImageLoaderFactory {
     @Inject lateinit var imageLoader: Provider<ImageLoader>
     @Inject lateinit var link: LinkServer
     @Inject lateinit var cabazo: CabazoSync
+    @Inject lateinit var homeChannels: HomeChannels
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -62,6 +64,8 @@ class KanalApp : Application(), ImageLoaderFactory {
 
         // Optional sync with a Cabazo server; does nothing until one is linked.
         cabazo.attach(foreground)
+
+        homeChannels.start()
     }
 
     override fun newImageLoader(): ImageLoader = imageLoader.get()

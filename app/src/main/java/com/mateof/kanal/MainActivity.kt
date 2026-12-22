@@ -1,6 +1,8 @@
 package com.mateof.kanal
 
 import android.app.PictureInPictureParams
+import android.app.SearchManager
+import android.view.KeyEvent
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -15,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import com.mateof.kanal.core.InactivityWatcher
 import com.mateof.kanal.core.SleepTimer
 import com.mateof.kanal.data.prefs.AppPreferences
+import com.mateof.kanal.launcher.DeepLink
+import com.mateof.kanal.launcher.LinkTarget
 import com.mateof.kanal.player.MiniPlayer
 import com.mateof.kanal.player.PipController
 import com.mateof.kanal.player.PlayerHandover
@@ -22,10 +26,12 @@ import com.mateof.kanal.ui.AppShell
 import com.mateof.kanal.ui.KanalNavHost
 import com.mateof.kanal.ui.cast.CastPanelRequests
 import com.mateof.kanal.ui.theme.KanalColors
+import com.mateof.kanal.ui.theme.KanalMotion
 import com.mateof.kanal.ui.theme.KanalTheme
 import com.mateof.kanal.ui.theme.palette
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -65,6 +71,13 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             prefs.settings
+                .map { it.reduceMotion }
+                .distinctUntilChanged()
+                .collect { KanalMotion.reduced = it }
+        }
+
+        lifecycleScope.launch {
+            prefs.settings
                 .map { it.stillWatching }
                 .distinctUntilChanged()
                 .collect(inactivity::setEnabled)
@@ -98,7 +111,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // Not after a rotation: the activity is recreated with the same intent.
-        if (savedInstanceState == null) takePanelRequest(intent)
+        if (savedInstanceState == null) {
+            takePanelRequest(intent)
+            takeLink(intent)
+        }
 
         setContent {
             KanalTheme {
@@ -112,6 +128,32 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takePanelRequest(intent)
+        takeLink(intent)
+    }
+
+    private fun takeLink(intent: Intent?) {
+        when (intent?.action) {
+            Intent.ACTION_SEARCH -> intent.getStringExtra(SearchManager.QUERY)?.let {
+                DeepLink.request(LinkTarget.Search(it, voice = false))
+            }
+            Intent.ACTION_VIEW -> DeepLink.parse(intent.data)?.let { parsed ->
+                lifecycleScope.launch {
+                    val source = parsed.sourceId
+                    if (source != null && source != prefs.activeSourceId.first() && prefs.sources.first().any { it.id == source }) {
+                        prefs.setActiveSource(source)
+                    }
+                    DeepLink.request(parsed.target)
+                }
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_SEARCH) {
+            DeepLink.request(LinkTarget.Search("", voice = true))
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     /** The transmission notification opens the app on its panel. */

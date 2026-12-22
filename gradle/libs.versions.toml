@@ -22,6 +22,9 @@ media3 = "1.3.1"
 nextlib = "0.7.1"
 desugar = "2.1.4"
 junit = "4.13.2"
+tvprovider = "1.0.0"
+robolectric = "4.14.1"
+roborazzi = "1.40.1"
 
 [libraries]
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
@@ -75,6 +78,14 @@ media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasourc
 
 # FFmpeg software decoders + extra extractors (AC3/EAC3/DTS, MKV/AVI codecs…).
 nextlib-media3ext = { group = "com.github.anilbeesetti.nextlib", name = "nextlib-media3ext", version.ref = "nextlib" }
+
+tvprovider = { group = "androidx.tvprovider", name = "tvprovider", version.ref = "tvprovider" }
+
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 

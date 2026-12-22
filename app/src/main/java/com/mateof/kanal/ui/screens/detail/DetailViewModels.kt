@@ -18,11 +18,14 @@ import com.mateof.kanal.data.db.EpisodeEntity
 import com.mateof.kanal.data.db.MovieEntity
 import com.mateof.kanal.data.db.SeriesEntity
 import com.mateof.kanal.data.model.ContentKind
+import com.mateof.kanal.data.model.Source
 import com.mateof.kanal.data.model.SourceType
 import com.mateof.kanal.data.model.favoriteKey
 import com.mateof.kanal.data.prefs.AppPreferences
 import com.mateof.kanal.data.repo.ContentRepository
 import com.mateof.kanal.data.repo.SyncRepository
+import com.mateof.kanal.data.tmdb.TmdbExtras
+import com.mateof.kanal.data.tmdb.TmdbRepository
 import com.mateof.kanal.data.xtream.XtreamClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +52,7 @@ data class MovieDetailState(
     val rating: Double = 0.0,
     val isFavorite: Boolean = false,
     val resumeMs: Long = 0L,
+    val tmdb: TmdbExtras? = null,
     val loading: Boolean = true,
     val error: UiText? = null
 )
@@ -59,6 +63,7 @@ class MovieDetailViewModel @Inject constructor(
     private val content: ContentRepository,
     private val xtream: XtreamClient,
     private val downloads: DownloadRepository,
+    private val tmdb: TmdbRepository,
     private val logger: FileLogger
 ) : ViewModel() {
 
@@ -101,23 +106,41 @@ class MovieDetailViewModel @Inject constructor(
                     .collect { position -> _state.value = _state.value.copy(resumeMs = position) }
             }
 
-            if (source.type != SourceType.XTREAM) return@launch
-            // The catalogue listing has no plot or cast; get_vod_info does.
-            val info = runCatching { xtream.vodInfo(source, movieId) }.getOrNull() ?: return@launch
-            val details = info["info"].asObject()
-            if (details != null) {
-                _state.value = _state.value.copy(
-                    plot = details.firstStr("plot", "description", "overview"),
-                    cast = details.firstStr("cast", "actors"),
-                    director = details.firstStr("director"),
-                    genre = details.firstStr("genre").ifBlank { movie.categoryName },
-                    releaseDate = details.firstStr("releasedate", "release_date"),
-                    durationSecs = details.int("duration_secs"),
-                    backdrop = details.firstImage("backdrop_path", "movie_image", "cover_big"),
-                    rating = details.double("rating").takeIf { it > 0 } ?: movie.rating
-                )
-            }
+            if (source.type == SourceType.XTREAM) loadPanelInfo(source, movieId, movie)
+            val extras = tmdb.lookup(ContentKind.MOVIE, source.id, movieId, movie.name) ?: return@launch
+            val found = extras.details
+            val current = _state.value
+            _state.value = current.copy(
+                tmdb = extras,
+                plot = current.plot.ifBlank { found.overview },
+                genre = if (current.genre.isBlank() || current.genre == movie.categoryName) {
+                    found.genres.joinToString(", ").ifBlank { current.genre }
+                } else {
+                    current.genre
+                },
+                releaseDate = current.releaseDate.ifBlank { found.year?.toString().orEmpty() },
+                durationSecs = current.durationSecs.takeIf { it > 0 } ?: (found.runtimeMinutes * 60),
+                backdrop = if (current.backdrop.isBlank() || current.backdrop == movie.cover) found.backdrop.ifBlank { current.backdrop } else current.backdrop,
+                rating = current.rating.takeIf { it > 0 } ?: found.rating,
+                cast = current.cast.ifBlank { found.cast.take(6).joinToString(", ") { it.name } }
+            )
         }
+    }
+
+    private suspend fun loadPanelInfo(source: Source, movieId: String, movie: MovieEntity) {
+        // The catalogue listing has no plot or cast; get_vod_info does.
+        val info = runCatching { xtream.vodInfo(source, movieId) }.getOrNull() ?: return
+        val details = info["info"].asObject() ?: return
+        _state.value = _state.value.copy(
+            plot = details.firstStr("plot", "description", "overview"),
+            cast = details.firstStr("cast", "actors"),
+            director = details.firstStr("director"),
+            genre = details.firstStr("genre").ifBlank { movie.categoryName },
+            releaseDate = details.firstStr("releasedate", "release_date"),
+            durationSecs = details.int("duration_secs"),
+            backdrop = details.firstImage("backdrop_path", "movie_image", "cover_big"),
+            rating = details.double("rating").takeIf { it > 0 } ?: movie.rating
+        )
     }
 
     /**
@@ -175,6 +198,7 @@ data class SeriesDetailState(
     val episodes: List<EpisodeEntity> = emptyList(),
     val backdrop: String = "",
     val isFavorite: Boolean = false,
+    val tmdb: TmdbExtras? = null,
     val loading: Boolean = true,
     val error: UiText? = null
 )
@@ -184,7 +208,8 @@ class SeriesDetailViewModel @Inject constructor(
     private val prefs: AppPreferences,
     private val content: ContentRepository,
     private val sync: SyncRepository,
-    private val downloads: DownloadRepository
+    private val downloads: DownloadRepository,
+    private val tmdb: TmdbRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SeriesDetailState())
@@ -271,6 +296,12 @@ class SeriesDetailViewModel @Inject constructor(
                 runCatching { sync.loadSeriesEpisodes(source, seriesId) }
                 content.seriesBackdrop(source.id, seriesId)?.let { _state.value = _state.value.copy(backdrop = it) }
             }
+            val extras = tmdb.lookup(ContentKind.SERIES, source.id, seriesId, series.name) ?: return@launch
+            val current = _state.value
+            _state.value = current.copy(
+                tmdb = extras,
+                backdrop = if (current.backdrop.isBlank() || current.backdrop == series.cover) extras.details.backdrop.ifBlank { current.backdrop } else current.backdrop
+            )
         }
     }
 

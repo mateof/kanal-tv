@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.mateof.kanal.core.log.FileLogger
+import com.mateof.kanal.data.db.ChannelEntity
 import com.mateof.kanal.data.db.EpisodeEntity
 import com.mateof.kanal.data.db.MovieEntity
 import com.mateof.kanal.data.model.ContentKind
@@ -68,6 +69,36 @@ class DownloadRepository @Inject constructor(
             createdAt = System.currentTimeMillis()
         )
     )
+
+    suspend fun scheduleRecording(source: Source, channel: ChannelEntity, minutes: Int, title: String?): EnqueueResult {
+        if (prefs.downloadsNow().any { it.isRecording && it.isActive && it.sourceId == source.id && it.itemId == channel.streamId }) {
+            return EnqueueResult.AlreadyThere
+        }
+        if (storage.freeBytes() < MIN_FREE_BYTES) return EnqueueResult.NoRoom(MIN_FREE_BYTES)
+        val now = System.currentTimeMillis()
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date(now))
+        val label = title?.takeIf { it.isNotBlank() } ?: channel.name
+        prefs.upsertDownload(
+            DownloadItem(
+                id = recordingId(source.id, channel.streamId, now),
+                sourceId = source.id,
+                kind = ContentKind.LIVE,
+                itemId = channel.streamId,
+                title = label,
+                subtitle = "${channel.name} · $stamp",
+                cover = channel.logo,
+                fileName = safeFileName("$label $stamp", "ts"),
+                createdAt = now,
+                recordFrom = now,
+                recordUntil = now + minutes * 60_000L
+            )
+        )
+        start()
+        return EnqueueResult.Queued
+    }
+
+    fun activeRecording(all: List<DownloadItem>, sourceId: String, streamId: String): DownloadItem? =
+        all.firstOrNull { it.isRecording && it.isActive && it.sourceId == sourceId && it.itemId == streamId }
 
     /** A whole season at once; already-downloaded episodes are simply skipped. */
     suspend fun enqueueAll(

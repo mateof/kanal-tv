@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +90,7 @@ import com.mateof.kanal.R
 import com.mateof.kanal.core.formatDuration
 import com.mateof.kanal.core.resolve
 import com.mateof.kanal.data.db.EpisodeEntity
+import com.mateof.kanal.data.model.ContentKind
 import com.mateof.kanal.data.download.DownloadItem
 import com.mateof.kanal.data.download.DownloadState
 import com.mateof.kanal.ui.cast.CastSheet
@@ -103,13 +106,15 @@ import com.mateof.kanal.ui.components.LoadingState
 import com.mateof.kanal.ui.components.rememberFocusReturn
 import com.mateof.kanal.ui.isCompact
 import com.mateof.kanal.ui.theme.KanalColors
+import com.mateof.kanal.ui.theme.KanalMotion
 import kotlinx.coroutines.delay
 
 @Composable
 fun MovieDetailScreen(
     movieId: String,
     onPlay: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenSimilar: (ContentKind, String) -> Unit = { _, _ -> }
 ) {
     val vm: MovieDetailViewModel = hiltViewModel()
     val castVm: CastViewModel = hiltViewModel()
@@ -118,6 +123,7 @@ fun MovieDetailScreen(
     val castState by castVm.state.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val compact = isCompact
+    val context = LocalContext.current
 
     LaunchedEffect(movieId) { vm.load(movieId) }
     BackHandler { onBack() }
@@ -128,129 +134,25 @@ fun MovieDetailScreen(
             state.movie == null -> ErrorState(state.error?.resolve().orEmpty()) { KanalButton(stringResource(R.string.common_back), onBack) }
             else -> {
                 val movie = state.movie!!
-                val playFocus = remember { FocusRequester() }
-                val reveal = rememberReveal()
-                if (!compact) FocusOnArrival(playFocus, movie.streamId)
-
-                val backdrop = state.backdrop.ifBlank { movie.cover }
-                val soft = state.backdrop.isBlank() || state.backdrop == movie.cover
-                val meta = buildList {
-                    state.releaseDate.takeIf { it.isNotBlank() }?.let { add(MetaItem(it.take(4))) }
-                    state.durationSecs.takeIf { it > 0 }?.let { add(MetaItem(formatDuration(it * 1000L), Icons.Outlined.Schedule)) }
-                    state.rating.takeIf { it > 0 }?.let { add(MetaItem("%.1f".format(it), Icons.Filled.Star, KanalColors.Warning)) }
-                    genresOf(state.genre).forEach { add(MetaItem(it)) }
-                }
-
-                val body: @Composable () -> Unit = {
-                    Column {
-                        RevealItem(reveal, 0) {
-                            Text(
-                                movie.name,
-                                style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-                                color = KanalColors.OnBackground,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                MovieDetailContent(
+                    state = state,
+                    compact = compact,
+                    downloadLabel = downloadLabel(download),
+                    message = message?.resolve(),
+                    onPlay = { onPlay(movie.streamId) },
+                    onToggleFavorite = vm::toggleFavorite,
+                    onBack = onBack,
+                    onCast = { castVm.open(CastTarget.Movie(movie.streamId), movie.name) },
+                    onDownload = {
+                        if (download?.state == DownloadState.FAILED) {
+                            vm.retryDownload()
+                        } else if (download?.isDone != true) {
+                            vm.download()
                         }
-                        if (meta.isNotEmpty()) {
-                            Spacer(Modifier.height(14.dp))
-                            RevealItem(reveal, 1) { MetaPills(meta) }
-                        }
-                        if (state.plot.isNotBlank()) {
-                            Spacer(Modifier.height(18.dp))
-                            RevealItem(reveal, 2) {
-                                Text(
-                                    state.plot,
-                                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                                    color = KanalColors.OnBackground.copy(alpha = 0.82f),
-                                    maxLines = if (compact) 10 else 5,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (state.cast.isNotBlank() || state.director.isNotBlank()) {
-                            Spacer(Modifier.height(14.dp))
-                            RevealItem(reveal, 3) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (state.director.isNotBlank()) {
-                                        Text(
-                                            stringResource(R.string.detail_director, state.director),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = KanalColors.OnSurfaceMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (state.cast.isNotBlank()) {
-                                        Text(
-                                            stringResource(R.string.detail_cast, state.cast),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = KanalColors.OnSurfaceMuted,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(26.dp))
-                        RevealItem(reveal, 4) {
-                            DetailActions(
-                                compact = compact,
-                                playLabel = if (state.resumeMs > 0) {
-                                    stringResource(R.string.detail_resume, formatDuration(state.resumeMs))
-                                } else {
-                                    stringResource(R.string.detail_play)
-                                },
-                                playFocus = playFocus,
-                                onPlay = { onPlay(movie.streamId) },
-                                isFavorite = state.isFavorite,
-                                onToggleFavorite = vm::toggleFavorite,
-                                onBack = onBack,
-                                onCast = { castVm.open(CastTarget.Movie(movie.streamId), movie.name) },
-                                downloadLabel = downloadLabel(download),
-                                onDownload = {
-                                    if (download?.state == DownloadState.FAILED) {
-                                        vm.retryDownload()
-                                    } else if (download?.isDone != true) {
-                                        vm.download()
-                                    }
-                                }
-                            )
-                        }
-                        message?.let { DetailMessage(it.resolve()) }
-                    }
-                }
-
-                if (compact) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        CompactHero(image = backdrop, soft = soft, poster = movie.cover, title = movie.name, fallback = Icons.Outlined.Movie)
-                        Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) { body() }
-                    }
-                } else {
-                    DetailBackdrop(image = backdrop, soft = soft)
-                    Row(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 28.dp)
-                    ) {
-                        RevealItem(reveal, 0) { Poster(movie.cover, movie.name, Icons.Outlined.Movie, 210.dp) }
-                        Spacer(Modifier.width(40.dp))
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .widthIn(max = 760.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
-                        ) {
-                            body()
-                        }
-                    }
-                }
+                    },
+                    onTrailer = state.tmdb?.details?.trailerKey?.let { key -> { openTrailer(context, key) } },
+                    onOpenSimilar = onOpenSimilar
+                )
             }
         }
         CastSheet(
@@ -267,10 +169,158 @@ fun MovieDetailScreen(
 }
 
 @Composable
+internal fun MovieDetailContent(
+    state: MovieDetailState,
+    compact: Boolean,
+    downloadLabel: String,
+    message: String?,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onBack: () -> Unit,
+    onCast: () -> Unit,
+    onDownload: () -> Unit,
+    onTrailer: (() -> Unit)?,
+    onOpenSimilar: (ContentKind, String) -> Unit
+) {
+    val movie = state.movie ?: return
+    Box(Modifier.fillMaxSize()) {
+        val playFocus = remember { FocusRequester() }
+        val reveal = rememberReveal()
+        if (!compact) FocusOnArrival(playFocus, movie.streamId)
+
+        val backdrop = state.backdrop.ifBlank { movie.cover }
+        val soft = state.backdrop.isBlank() || state.backdrop == movie.cover
+        val meta = buildList {
+            state.releaseDate.takeIf { it.isNotBlank() }?.let { add(MetaItem(it.take(4))) }
+            state.durationSecs.takeIf { it > 0 }?.let { add(MetaItem(formatDuration(it * 1000L), Icons.Outlined.Schedule)) }
+            state.rating.takeIf { it > 0 }?.let { add(MetaItem("%.1f".format(it), Icons.Filled.Star, KanalColors.Warning)) }
+            genresOf(state.genre).forEach { add(MetaItem(it)) }
+        }
+
+        val body: @Composable () -> Unit = {
+            Column {
+                RevealItem(reveal, 0) {
+                    Text(
+                        movie.name,
+                        style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                        color = KanalColors.OnBackground,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    RevealItem(reveal, 1) { MetaPills(meta) }
+                }
+                if (state.plot.isNotBlank()) {
+                    Spacer(Modifier.height(18.dp))
+                    RevealItem(reveal, 2) {
+                        Text(
+                            state.plot,
+                            style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                            color = KanalColors.OnBackground.copy(alpha = 0.82f),
+                            maxLines = if (compact) 10 else 5,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (state.cast.isNotBlank() || state.director.isNotBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    RevealItem(reveal, 3) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (state.director.isNotBlank()) {
+                                Text(
+                                    stringResource(R.string.detail_director, state.director),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = KanalColors.OnSurfaceMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (state.cast.isNotBlank()) {
+                                Text(
+                                    stringResource(R.string.detail_cast, state.cast),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = KanalColors.OnSurfaceMuted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+                RevealItem(reveal, 4) {
+                    DetailActions(
+                        compact = compact,
+                        playLabel = if (state.resumeMs > 0) {
+                            stringResource(R.string.detail_resume, formatDuration(state.resumeMs))
+                        } else {
+                            stringResource(R.string.detail_play)
+                        },
+                        playFocus = playFocus,
+                        onPlay = onPlay,
+                        isFavorite = state.isFavorite,
+                        onToggleFavorite = onToggleFavorite,
+                        onBack = onBack,
+                        onCast = onCast,
+                        onTrailer = onTrailer,
+                        downloadLabel = downloadLabel,
+                        onDownload = onDownload
+                    )
+                }
+                message?.let { DetailMessage(it) }
+                state.tmdb?.let { extras ->
+                    if (extras.details.cast.isNotEmpty()) {
+                        Spacer(Modifier.height(24.dp))
+                        CastRow(extras.details.cast)
+                    }
+                    if (extras.similar.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        SimilarRow(extras.similar, onOpenSimilar)
+                    }
+                }
+            }
+        }
+
+        if (compact) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                CompactHero(image = backdrop, soft = soft, poster = movie.cover.ifBlank { state.tmdb?.details?.poster.orEmpty() }, title = movie.name, fallback = Icons.Outlined.Movie)
+                Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) { body() }
+            }
+        } else {
+            DetailBackdrop(image = backdrop, soft = soft)
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 28.dp)
+            ) {
+                RevealItem(reveal, 0) { Poster(movie.cover.ifBlank { state.tmdb?.details?.poster.orEmpty() }, movie.name, Icons.Outlined.Movie, 210.dp) }
+                Spacer(Modifier.width(40.dp))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .widthIn(max = 760.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                ) {
+                    body()
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SeriesDetailScreen(
     seriesId: String,
     onPlayEpisode: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenSimilar: (ContentKind, String) -> Unit = { _, _ -> }
 ) {
     val vm: SeriesDetailViewModel = hiltViewModel()
     val castVm: CastViewModel = hiltViewModel()
@@ -279,6 +329,7 @@ fun SeriesDetailScreen(
     val castState by castVm.state.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val compact = isCompact
+    val context = LocalContext.current
 
     LaunchedEffect(seriesId) { vm.load(seriesId) }
     BackHandler { onBack() }
@@ -297,7 +348,26 @@ fun SeriesDetailScreen(
                 val favoriteFocus = remember { FocusRequester() }
                 val backdrop = state.backdrop.ifBlank { series.cover }
                 val soft = state.backdrop.isBlank() || state.backdrop == series.cover
-                val meta = seriesMeta(series.releaseDate, series.genre, series.rating, state.episodes.size)
+                val found = state.tmdb?.details
+                val plot = series.plot.ifBlank { found?.overview.orEmpty() }
+                val meta = seriesMeta(
+                    series.releaseDate.ifBlank { found?.year?.toString().orEmpty() },
+                    series.genre.ifBlank { found?.genres?.joinToString(", ").orEmpty() },
+                    series.rating.takeIf { it > 0 } ?: found?.rating ?: 0.0,
+                    state.episodes.size
+                )
+                val extras: @Composable () -> Unit = {
+                    state.tmdb?.let { tmdb ->
+                        if (tmdb.details.cast.isNotEmpty()) {
+                            Spacer(Modifier.height(22.dp))
+                            CastRow(tmdb.details.cast)
+                        }
+                        if (tmdb.similar.isNotEmpty()) {
+                            Spacer(Modifier.height(16.dp))
+                            SimilarRow(tmdb.similar, onOpenSimilar)
+                        }
+                    }
+                }
 
                 val playEpisode: (EpisodeEntity) -> Unit = { episode ->
                     focusReturn.leaveThrough(episode.episodeId, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
@@ -345,6 +415,7 @@ fun SeriesDetailScreen(
                         isFavorite = state.isFavorite,
                         onToggleFavorite = vm::toggleFavorite,
                         onBack = onBack,
+                        onTrailer = found?.trailerKey?.let { key -> { openTrailer(context, key) } },
                         downloadLabel = if (state.episodes.isNotEmpty()) stringResource(R.string.download_action_season) else null,
                         onDownload = vm::downloadSeason
                     )
@@ -360,7 +431,7 @@ fun SeriesDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item {
-                            CompactHero(image = backdrop, soft = soft, poster = series.cover, title = series.name, fallback = Icons.Outlined.Tv)
+                            CompactHero(image = backdrop, soft = soft, poster = series.cover.ifBlank { found?.poster.orEmpty() }, title = series.name, fallback = Icons.Outlined.Tv)
                         }
                         item {
                             Column(Modifier.padding(horizontal = 20.dp)) {
@@ -373,10 +444,10 @@ fun SeriesDetailScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 MetaPills(meta)
-                                if (series.plot.isNotBlank()) {
+                                if (plot.isNotBlank()) {
                                     Spacer(Modifier.height(14.dp))
                                     Text(
-                                        series.plot,
+                                        plot,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = KanalColors.OnBackground.copy(alpha = 0.82f),
                                         maxLines = 8,
@@ -386,6 +457,7 @@ fun SeriesDetailScreen(
                                 Spacer(Modifier.height(20.dp))
                                 actions()
                                 message?.let { DetailMessage(it.resolve()) }
+                                extras()
                                 Spacer(Modifier.height(16.dp))
                                 EpisodesHeading(state.episodes.size)
                             }
@@ -434,7 +506,7 @@ fun SeriesDetailScreen(
                         ) {
                             RevealItem(reveal, 0) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Poster(series.cover, series.name, Icons.Outlined.Tv, 112.dp)
+                                    Poster(series.cover.ifBlank { found?.poster.orEmpty() }, series.name, Icons.Outlined.Tv, 112.dp)
                                     Spacer(Modifier.width(20.dp))
                                     Text(
                                         series.name,
@@ -447,11 +519,11 @@ fun SeriesDetailScreen(
                             }
                             Spacer(Modifier.height(16.dp))
                             RevealItem(reveal, 1) { MetaPills(meta) }
-                            if (series.plot.isNotBlank()) {
+                            if (plot.isNotBlank()) {
                                 Spacer(Modifier.height(16.dp))
                                 RevealItem(reveal, 2) {
                                     Text(
-                                        series.plot,
+                                        plot,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = KanalColors.OnBackground.copy(alpha = 0.82f),
                                         maxLines = 6,
@@ -462,6 +534,7 @@ fun SeriesDetailScreen(
                             Spacer(Modifier.height(22.dp))
                             RevealItem(reveal, 3) { actions() }
                             message?.let { DetailMessage(it.resolve()) }
+                            extras()
                         }
 
                         Spacer(Modifier.width(32.dp))
@@ -667,14 +740,19 @@ private fun DetailBackdrop(image: String, soft: Boolean) {
 @Composable
 private fun BoxScope.DriftingImage(image: String, soft: Boolean) {
     var loaded by remember(image) { mutableStateOf(false) }
-    val alpha by animateFloatAsState(if (loaded) (if (soft) 0.55f else 0.95f) else 0f, tween(900), label = "backdropAlpha")
-    val transition = rememberInfiniteTransition(label = "backdropDrift")
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "drift"
-    )
+    val still = KanalMotion.reduced
+    val alpha by animateFloatAsState(if (loaded) (if (soft) 0.55f else 0.95f) else 0f, tween(if (still) 0 else 900), label = "backdropAlpha")
+    val drift = if (still) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "backdropDrift")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Reverse),
+            label = "drift"
+        ).value
+    }
     AsyncImage(
         model = image,
         contentDescription = null,
@@ -729,8 +807,9 @@ private class Reveal(val progress: Animatable<Float, *>)
 
 @Composable
 private fun rememberReveal(): Reveal {
-    val reveal = remember { Reveal(Animatable(0f)) }
-    LaunchedEffect(Unit) { reveal.progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    val still = KanalMotion.reduced
+    val reveal = remember { Reveal(Animatable(if (still) 1f else 0f)) }
+    LaunchedEffect(Unit) { if (!still) reveal.progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     return reveal
 }
 
@@ -774,7 +853,7 @@ private fun downloadLabel(item: DownloadItem?): String = when (item?.state) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailActions(
+internal fun DetailActions(
     compact: Boolean,
     playLabel: String?,
     playFocus: FocusRequester?,
@@ -785,6 +864,7 @@ private fun DetailActions(
     favoriteFocus: FocusRequester? = null,
     /** Sending straight from here never opens a connection on this device. */
     onCast: (() -> Unit)? = null,
+    onTrailer: (() -> Unit)? = null,
     /** Null hides the button: a live channel has nothing to keep. */
     downloadLabel: String? = null,
     onDownload: (() -> Unit)? = null
@@ -813,6 +893,9 @@ private fun DetailActions(
                 selected = isFavorite,
                 modifier = if (favoriteFocus != null) Modifier.focusRequester(favoriteFocus) else Modifier
             )
+            onTrailer?.let {
+                KanalButton(text = stringResource(R.string.detail_trailer), onClick = it, icon = Icons.Outlined.Theaters)
+            }
             onCast?.let {
                 KanalButton(text = stringResource(R.string.cast_send), onClick = it, icon = Icons.Outlined.Cast)
             }

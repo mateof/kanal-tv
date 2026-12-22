@@ -56,6 +56,7 @@ fun MoviesScreen(onOpen: (String) -> Unit) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val selected by vm.category.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
+    val posterSize by vm.posterSize.collectAsStateWithLifecycle()
     val items = vm.movies.collectAsLazyPagingItems()
 
     // Coming back from a film should land on that film, not at the top.
@@ -74,7 +75,8 @@ fun MoviesScreen(onOpen: (String) -> Unit) {
         onSelectCategory = vm::selectCategory,
         onCycleSort = vm::cycleSort,
         itemCount = items.itemCount,
-        gridState = gridState
+        gridState = gridState,
+        minCellWidth = posterSize.minWidthDp.dp
     ) {
         items(count = items.itemCount) { index ->
             val movie = items[index] ?: return@items
@@ -84,7 +86,7 @@ fun MoviesScreen(onOpen: (String) -> Unit) {
                 modifier = focusReturn.modifierFor(movie.streamId),
                 subtitle = movie.categoryName,
                 rating = movie.rating,
-                width = if (isCompact) null else 176.dp,
+                width = null,
                 onClick = {
                     focusReturn.leaveThrough(
                         movie.streamId,
@@ -104,6 +106,7 @@ fun SeriesScreen(onOpen: (String) -> Unit) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val selected by vm.category.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
+    val posterSize by vm.posterSize.collectAsStateWithLifecycle()
     val items = vm.series.collectAsLazyPagingItems()
 
     val focusReturn = rememberFocusReturn()
@@ -121,7 +124,8 @@ fun SeriesScreen(onOpen: (String) -> Unit) {
         onSelectCategory = vm::selectCategory,
         onCycleSort = vm::cycleSort,
         itemCount = items.itemCount,
-        gridState = gridState
+        gridState = gridState,
+        minCellWidth = posterSize.minWidthDp.dp
     ) {
         items(count = items.itemCount) { index ->
             val serie = items[index] ?: return@items
@@ -131,7 +135,7 @@ fun SeriesScreen(onOpen: (String) -> Unit) {
                 modifier = focusReturn.modifierFor(serie.seriesId),
                 subtitle = serie.categoryName,
                 rating = serie.rating,
-                width = if (isCompact) null else 176.dp,
+                width = null,
                 onClick = {
                     focusReturn.leaveThrough(
                         serie.seriesId,
@@ -156,6 +160,7 @@ private fun CatalogLayout(
     onCycleSort: () -> Unit,
     itemCount: Int,
     gridState: LazyGridState,
+    minCellWidth: androidx.compose.ui.unit.Dp,
     grid: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit
 ) {
     if (isCompact) {
@@ -177,7 +182,7 @@ private fun CatalogLayout(
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
-                .width(250.dp)
+                .width(220.dp)
                 .fillMaxHeight(),
             contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 28.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -231,9 +236,9 @@ private fun CatalogLayout(
             } else {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(190.dp),
-                    contentPadding = PaddingValues(start = 20.dp, end = 48.dp, top = 8.dp, bottom = 60.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    columns = GridCells.Adaptive(minCellWidth),
+                    contentPadding = PaddingValues(start = 20.dp, end = 40.dp, top = 8.dp, bottom = 60.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                     modifier = Modifier.fillMaxSize(),
                     content = grid

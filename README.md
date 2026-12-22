@@ -41,6 +41,13 @@ de programación **XMLTV**.
 - **Búsqueda** sobre canales, películas y series, sin distinguir mayúsculas ni acentos.
 - **Interfaz en galego, castellano e inglés**, con selección automática según el idioma del
   aparato.
+- **Perfiles** con favoritos y «Seguir viendo» propios, y perfil infantil protegido con PIN.
+- **Datos de TMDB opcionales** con clave propia: fondos en alta resolución, tráiler, reparto y
+  «Más como esto» dentro del catálogo.
+- **Grabación de canales** en directo a Descargas, **velocidad de reproducción**, **saltar la
+  intro** y audio y subtítulos recordados por serie.
+- **Pantalla de inicio de Android TV**: fila «Seguir viendo» y canal de favoritos. **Búsqueda
+  por voz**.
 - **Seis temas de color**, entre ellos uno en negro puro para pantallas OLED, y fichas de
   películas y series con la imagen de fondo a pantalla completa.
 - **Tolerancia a interrupciones**: reconexión automática ante cortes de la emisión y prueba

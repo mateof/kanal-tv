@@ -34,9 +34,12 @@ class GateViewModel @Inject constructor(
     private val prefs: AppPreferences
 ) : ViewModel() {
     val hasSources = MutableStateFlow<Boolean?>(null)
+    var askProfile = false
+        private set
 
     init {
         viewModelScope.launch {
+            askProfile = prefs.profiles.first().size > 1 && prefs.askProfileOnStart.first()
             hasSources.value = prefs.sources.first().isNotEmpty()
         }
     }
@@ -44,12 +47,12 @@ class GateViewModel @Inject constructor(
 
 /** Decides between onboarding and the app proper before anything is drawn. */
 @Composable
-fun GateScreen(onNeedsSetup: () -> Unit, onReady: () -> Unit) {
+fun GateScreen(onNeedsSetup: () -> Unit, onReady: (askProfile: Boolean) -> Unit) {
     val vm: GateViewModel = hiltViewModel()
 
     LaunchedEffect(Unit) {
         val ready = vm.hasSources.first { it != null } == true
-        if (ready) onReady() else onNeedsSetup()
+        if (ready) onReady(vm.askProfile) else onNeedsSetup()
     }
 
     Column(

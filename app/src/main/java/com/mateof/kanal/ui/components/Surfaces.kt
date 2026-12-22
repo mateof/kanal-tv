@@ -3,6 +3,7 @@ package com.mateof.kanal.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.mateof.kanal.ui.theme.KanalColors
+import com.mateof.kanal.ui.theme.KanalMotion
 
 /**
  * The one clickable primitive the whole app is built on.
@@ -71,6 +73,7 @@ fun FocusableSurface(
     // happened until the action itself lands. The ripple is deliberately not
     // used: it would fight the focus highlight on a television.
     val pressed by interactionSource.collectIsPressedAsState()
+    val still = KanalMotion.reduced
 
     val scale by animateFloatAsState(
         targetValue = when {
@@ -78,12 +81,12 @@ fun FocusableSurface(
             focused -> focusedScale
             else -> 1f
         },
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        animationSpec = if (still) snap() else spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "surfaceScale"
     )
     val glowElevation by animateDpAsState(
-        targetValue = if (focused && glow) 16.dp else 0.dp,
-        animationSpec = tween(180),
+        targetValue = if (focused && glow && !still) 16.dp else 0.dp,
+        animationSpec = if (still) snap() else tween(180),
         label = "surfaceGlow"
     )
     val background by animateColorAsState(
@@ -92,7 +95,7 @@ fun FocusableSurface(
             pressed -> focusedColor.copy(alpha = 0.45f).compositeOver(color)
             else -> color
         },
-        animationSpec = tween(120),
+        animationSpec = if (still) snap() else tween(120),
         label = "surfaceBackground"
     )
 

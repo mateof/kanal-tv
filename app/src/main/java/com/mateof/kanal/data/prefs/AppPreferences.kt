@@ -17,6 +17,9 @@ import com.mateof.kanal.core.log.Klog
 import com.mateof.kanal.data.download.DownloadItem
 import com.mateof.kanal.data.model.ContentKind
 import com.mateof.kanal.data.model.HistoryItem
+import com.mateof.kanal.data.model.MAIN_PROFILE
+import com.mateof.kanal.data.model.Profile
+import com.mateof.kanal.data.model.TrackChoice
 import com.mateof.kanal.data.model.Source
 import com.mateof.kanal.reminders.Reminder
 import com.mateof.kanal.data.model.favoriteKey
@@ -81,6 +84,12 @@ enum class AppTheme(@StringRes val labelRes: Int) {
     OLED(R.string.theme_oled)
 }
 
+enum class PosterSize(@StringRes val labelRes: Int, val minWidthDp: Int) {
+    LARGE(R.string.poster_size_large, 168),
+    NORMAL(R.string.poster_size_normal, 118),
+    SMALL(R.string.poster_size_small, 94)
+}
+
 enum class BufferProfile(
     @StringRes val labelRes: Int,
     val minBufferMs: Int,
@@ -134,7 +143,12 @@ data class Settings(
     /** Whether other devices with Kanal can find this one and send it things. */
     val linkVisible: Boolean = true,
     /** The name other devices see; empty means the one the system has. */
-    val linkDeviceName: String = ""
+    val linkDeviceName: String = "",
+    val posterSize: PosterSize = PosterSize.NORMAL,
+    val reduceMotion: Boolean = false,
+    val tmdbKey: String = "",
+    val homeChannels: Boolean = true,
+    val kidsProfile: Boolean = false
 )
 
 const val DEFAULT_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
@@ -196,6 +210,31 @@ class AppPreferences @Inject constructor(
         val LINK_DEVICE_NAME = stringPreferencesKey("link_device_name")
         val LINK_DEVICE_ID = stringPreferencesKey("link_device_id")
         val LINK_ADDRESSES = stringPreferencesKey("link_addresses")
+        val POSTER_SIZE = stringPreferencesKey("poster_size")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        val TMDB_KEY = stringPreferencesKey("tmdb_key")
+        val HOME_CHANNELS = booleanPreferencesKey("home_channels")
+        val PROFILES = stringPreferencesKey("profiles")
+        val ACTIVE_PROFILE = stringPreferencesKey("active_profile")
+        val ASK_PROFILE = booleanPreferencesKey("ask_profile")
+        val TRACK_CHOICES = stringPreferencesKey("track_choices")
+    }
+
+    private fun favoritesKey(profile: String) =
+        if (profile == MAIN_PROFILE) Keys.FAVORITES else stringPreferencesKey("favorites@$profile")
+
+    private fun historyKey(profile: String) =
+        if (profile == MAIN_PROFILE) Keys.HISTORY else stringPreferencesKey("history@$profile")
+
+    private fun profilesOf(prefs: Preferences): List<Profile> {
+        val stored = decode<List<Profile>>(prefs[Keys.PROFILES], emptyList())
+        val main = stored.firstOrNull { it.isMain } ?: Profile(MAIN_PROFILE)
+        return listOf(main) + stored.filterNot { it.isMain }
+    }
+
+    private fun activeProfileOf(prefs: Preferences): Profile {
+        val all = profilesOf(prefs)
+        return all.firstOrNull { it.id == prefs[Keys.ACTIVE_PROFILE] } ?: all.first()
     }
 
     // --- Sources -------------------------------------------------------------
@@ -253,6 +292,10 @@ class AppPreferences @Inject constructor(
     // --- Favourites ----------------------------------------------------------
 
     val favorites: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        decode<List<String>>(prefs[favoritesKey(activeProfileOf(prefs).id)], emptyList()).toSet()
+    }
+
+    val mainFavorites: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         decode<List<String>>(prefs[Keys.FAVORITES], emptyList()).toSet()
     }
 
@@ -260,12 +303,55 @@ class AppPreferences @Inject constructor(
         val key = favoriteKey(kind, sourceId, itemId)
         var nowFavorite = false
         context.dataStore.edit { prefs ->
-            val all = decode<List<String>>(prefs[Keys.FAVORITES], emptyList()).toMutableSet()
+            val storeKey = favoritesKey(activeProfileOf(prefs).id)
+            val all = decode<List<String>>(prefs[storeKey], emptyList()).toMutableSet()
             nowFavorite = all.add(key)
             if (!nowFavorite) all.remove(key)
-            prefs[Keys.FAVORITES] = json.encodeToString(all.toList())
+            prefs[storeKey] = json.encodeToString(all.toList())
         }
         return nowFavorite
+    }
+
+    val profiles: Flow<List<Profile>> = context.dataStore.data.map { profilesOf(it) }
+
+    val activeProfile: Flow<Profile> = context.dataStore.data.map { activeProfileOf(it) }
+
+    val askProfileOnStart: Flow<Boolean> = context.dataStore.data.map { it[Keys.ASK_PROFILE] ?: true }
+
+    suspend fun setAskProfileOnStart(value: Boolean) = edit { it[Keys.ASK_PROFILE] = value }
+
+    suspend fun setActiveProfile(id: String) = edit { it[Keys.ACTIVE_PROFILE] = id }
+
+    suspend fun upsertProfile(profile: Profile) {
+        context.dataStore.edit { prefs ->
+            val all = profilesOf(prefs).toMutableList()
+            val index = all.indexOfFirst { it.id == profile.id }
+            if (index >= 0) all[index] = profile else all += profile
+            prefs[Keys.PROFILES] = json.encodeToString(all)
+        }
+    }
+
+    suspend fun deleteProfile(id: String) {
+        if (id == MAIN_PROFILE) return
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PROFILES] = json.encodeToString(profilesOf(prefs).filterNot { it.id == id })
+            prefs.remove(favoritesKey(id))
+            prefs.remove(historyKey(id))
+            if (prefs[Keys.ACTIVE_PROFILE] == id) prefs[Keys.ACTIVE_PROFILE] = MAIN_PROFILE
+        }
+    }
+
+    suspend fun trackChoice(seriesKey: String): TrackChoice? =
+        decode<Map<String, TrackChoice>>(context.dataStore.data.first()[Keys.TRACK_CHOICES], emptyMap())[seriesKey]
+
+    suspend fun rememberTrackChoice(seriesKey: String, choice: TrackChoice) {
+        context.dataStore.edit { prefs ->
+            val all = decode<Map<String, TrackChoice>>(prefs[Keys.TRACK_CHOICES], emptyMap()).toMutableMap()
+            if (all[seriesKey] == choice) return@edit
+            all.remove(seriesKey)
+            all[seriesKey] = choice
+            prefs[Keys.TRACK_CHOICES] = json.encodeToString(all.entries.toList().takeLast(MAX_TRACK_CHOICES).associate { it.key to it.value })
+        }
     }
 
     // --- Which stream format each channel answers to -------------------------
@@ -295,17 +381,23 @@ class AppPreferences @Inject constructor(
     // --- History -------------------------------------------------------------
 
     val history: Flow<List<HistoryItem>> = context.dataStore.data.map { prefs ->
+        decode<List<HistoryItem>>(prefs[historyKey(activeProfileOf(prefs).id)], emptyList())
+            .sortedByDescending { it.playedAt }
+    }
+
+    val mainHistory: Flow<List<HistoryItem>> = context.dataStore.data.map { prefs ->
         decode<List<HistoryItem>>(prefs[Keys.HISTORY], emptyList())
             .sortedByDescending { it.playedAt }
     }
 
     suspend fun recordPlayback(item: HistoryItem) {
         context.dataStore.edit { prefs ->
-            val all = decode<List<HistoryItem>>(prefs[Keys.HISTORY], emptyList())
+            val storeKey = historyKey(activeProfileOf(prefs).id)
+            val all = decode<List<HistoryItem>>(prefs[storeKey], emptyList())
                 .filterNot { it.key == item.key }
                 .toMutableList()
             all.add(0, item)
-            prefs[Keys.HISTORY] = json.encodeToString(all.take(MAX_HISTORY))
+            prefs[storeKey] = json.encodeToString(all.take(MAX_HISTORY))
         }
     }
 
@@ -313,12 +405,13 @@ class AppPreferences @Inject constructor(
         history.first().firstOrNull { it.key == key && !it.isFinished }?.positionMs ?: 0L
 
     suspend fun clearHistory() {
-        context.dataStore.edit { it[Keys.HISTORY] = json.encodeToString(emptyList<HistoryItem>()) }
+        context.dataStore.edit { it[historyKey(activeProfileOf(it).id)] = json.encodeToString(emptyList<HistoryItem>()) }
     }
 
     // --- Settings ------------------------------------------------------------
 
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
+        val kids = activeProfileOf(prefs).kids
         Settings(
             language = AppLanguage.of(prefs[Keys.LANGUAGE]),
             streamFormat = prefs[Keys.STREAM_FORMAT]?.let { name ->
@@ -334,7 +427,8 @@ class AppPreferences @Inject constructor(
             autoUpdate = prefs[Keys.AUTO_UPDATE] ?: true,
             userAgent = prefs[Keys.USER_AGENT]?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT,
             epgDaysAhead = prefs[Keys.EPG_DAYS] ?: 3,
-            hideAdult = prefs[Keys.HIDE_ADULT] ?: false,
+            hideAdult = kids || (prefs[Keys.HIDE_ADULT] ?: false),
+            kidsProfile = kids,
             externalPlayer = prefs[Keys.EXTERNAL_PLAYER] ?: "",
             verboseHttpLog = prefs[Keys.VERBOSE_HTTP] ?: false,
             autoSyncHours = prefs[Keys.AUTO_SYNC_HOURS] ?: 12,
@@ -366,7 +460,13 @@ class AppPreferences @Inject constructor(
             castGoogle = prefs[Keys.CAST_GOOGLE] ?: true,
             castKanal = prefs[Keys.CAST_KANAL] ?: true,
             linkVisible = prefs[Keys.LINK_VISIBLE] ?: true,
-            linkDeviceName = prefs[Keys.LINK_DEVICE_NAME] ?: ""
+            linkDeviceName = prefs[Keys.LINK_DEVICE_NAME] ?: "",
+            posterSize = prefs[Keys.POSTER_SIZE]?.let { name ->
+                PosterSize.entries.firstOrNull { it.name == name }
+            } ?: PosterSize.NORMAL,
+            reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false,
+            tmdbKey = prefs[Keys.TMDB_KEY].orEmpty(),
+            homeChannels = prefs[Keys.HOME_CHANNELS] ?: true
         )
     }
 
@@ -548,6 +648,14 @@ class AppPreferences @Inject constructor(
 
     suspend fun setTheme(value: AppTheme) = edit { it[Keys.THEME] = value.name }
 
+    suspend fun setPosterSize(value: PosterSize) = edit { it[Keys.POSTER_SIZE] = value.name }
+
+    suspend fun setReduceMotion(value: Boolean) = edit { it[Keys.REDUCE_MOTION] = value }
+
+    suspend fun setTmdbKey(value: String) = edit { it[Keys.TMDB_KEY] = value.trim() }
+
+    suspend fun setHomeChannels(value: Boolean) = edit { it[Keys.HOME_CHANNELS] = value }
+
     /**
      * Televisions added by hand, kept between sessions: the ones that need it
      * are exactly the ones discovery never finds, so asking again every time
@@ -668,5 +776,6 @@ class AppPreferences @Inject constructor(
 
     private companion object {
         const val MAX_HISTORY = 120
+        const val MAX_TRACK_CHOICES = 200
     }
 }

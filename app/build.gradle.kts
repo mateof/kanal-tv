@@ -16,8 +16,13 @@ android {
         // Fire TV sticks of the 2015-2018 generation still run API 22-25.
         minSdk = 23
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.37.0"
+        versionCode = 62
+        versionName = "0.38.0"
+
+        val tmdbApi = (project.findProperty("tmdbApi") as String?) ?: "https://api.themoviedb.org/3/"
+        val tmdbImages = (project.findProperty("tmdbImages") as String?) ?: "https://image.tmdb.org/t/p/"
+        buildConfigField("String", "TMDB_API", "\"$tmdbApi\"")
+        buildConfigField("String", "TMDB_IMAGES", "\"$tmdbImages\"")
     }
 
     signingConfigs {
@@ -68,6 +73,16 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                test.systemProperty("roborazzi.test.record", "true")
+                test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            }
         }
     }
 
@@ -137,7 +152,15 @@ dependencies {
     // Images
     implementation(libs.coil.compose)
 
+    implementation(libs.tvprovider)
+
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

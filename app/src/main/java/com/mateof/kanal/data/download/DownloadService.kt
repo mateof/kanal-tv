@@ -54,6 +54,8 @@ class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pump: Job? = null
+    private var recorder: Job? = null
+    private val loops = java.util.concurrent.atomic.AtomicInteger(0)
 
     @Volatile
     private var cancelled: String? = null
@@ -63,7 +65,14 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) cancelled = intent.getStringExtra(EXTRA_ID)
         startForeground(NOTIFICATION_ID, notification(getString(R.string.downloads_title), null, 0f))
-        if (pump?.isActive != true) pump = scope.launch { drain() }
+        if (pump?.isActive != true) {
+            loops.incrementAndGet()
+            pump = scope.launch { try { drain() } finally { loopDone() } }
+        }
+        if (recorder?.isActive != true) {
+            loops.incrementAndGet()
+            recorder = scope.launch { try { recordAll() } finally { loopDone() } }
+        }
         return START_STICKY
     }
 
@@ -75,7 +84,7 @@ class DownloadService : Service() {
     private suspend fun drain() {
         while (true) {
             val next = prefs.downloadsNow()
-                .filter { it.state == DownloadState.QUEUED || it.state == DownloadState.WAITING }
+                .filter { !it.isRecording && (it.state == DownloadState.QUEUED || it.state == DownloadState.WAITING) }
                 .minByOrNull { it.createdAt } ?: break
 
             if (prefs.settings.first().downloadWifiOnly && !unmetered()) {
@@ -99,9 +108,104 @@ class DownloadService : Service() {
                 }
             }
         }
+    }
+
+    private fun loopDone() {
+        if (loops.decrementAndGet() > 0) return
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
+    private suspend fun recordAll() {
+        while (true) {
+            val next = prefs.downloadsNow()
+                .filter { it.isRecording && (it.state == DownloadState.QUEUED || it.state == DownloadState.WAITING || it.state == DownloadState.RUNNING) }
+                .minByOrNull { it.createdAt } ?: break
+            runCatching { record(next) }.onFailure { error ->
+                logger.w("Grabaciones", "'${next.title}' falló: ${error.message}")
+                prefs.downloadsNow().firstOrNull { it.id == next.id }?.let { current ->
+                    prefs.upsertDownload(
+                        current.copy(
+                            state = if (current.bytes > 0) DownloadState.DONE else DownloadState.FAILED,
+                            error = error.message.orEmpty().take(160)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun record(queued: DownloadItem) {
+        if (System.currentTimeMillis() >= queued.recordUntil) {
+            prefs.upsertDownload(queued.copy(state = if (queued.bytes > 0) DownloadState.DONE else DownloadState.FAILED))
+            return
+        }
+        val source = prefs.sources.first().firstOrNull { it.id == queued.sourceId } ?: error("La fuente ya no existe.")
+        val channel = content.channel(queued.sourceId, queued.itemId) ?: error("El catálogo ya no tiene este canal.")
+        val url = playback.remoteLiveUrl(source, channel)
+        val target = storage.open(queued)
+        var item = queued.copy(state = DownloadState.RUNNING, target = target.uri, bytes = target.bytes, error = "")
+        prefs.upsertDownload(item)
+        logger.i("Grabaciones", "Grabando '${queued.title}' hasta ${java.util.Date(queued.recordUntil)}")
+        var written = target.bytes
+        var failures = 0
+        val buffer = ByteArray(BUFFER_BYTES)
+        var lastReport = 0L
+        while (System.currentTimeMillis() < queued.recordUntil) {
+            if (cancelled == queued.id) break
+            val before = written
+            val request = Request.Builder().url(url).header("User-Agent", userAgent(queued.sourceId)).build()
+            val outcome = runCatching {
+                http.longRunningClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("El servidor respondió ${response.code}.")
+                    val type = response.header("Content-Type").orEmpty().lowercase()
+                    if ("mpegurl" in type) throw UnrecordableException()
+                    val body = response.body ?: throw IOException("Respuesta vacía.")
+                    storage.sink(target.uri, append = written > 0).use { out ->
+                        body.byteStream().use { input ->
+                            while (System.currentTimeMillis() < queued.recordUntil && cancelled != queued.id) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                out.write(buffer, 0, read)
+                                written += read
+                                failures = 0
+                                val now = System.currentTimeMillis()
+                                if (now - lastReport > REPORT_MS) {
+                                    lastReport = now
+                                    item = item.copy(bytes = written)
+                                    prefs.upsertDownload(item)
+                                    notify(getString(R.string.recording_now, queued.title), queued.subtitle, item.progress)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            outcome.exceptionOrNull()?.let { error ->
+                if (error is UnrecordableException) throw IOException(getString(R.string.recording_hls))
+                failures++
+                logger.w("Grabaciones", "Corte grabando '${queued.title}' (${failures}): ${error.message}")
+                if (failures >= MAX_RECORD_FAILURES) throw error
+                delay(RECONNECT_MS)
+            }
+            if (outcome.isSuccess && written == before) delay(RECONNECT_MS)
+        }
+        if (cancelled == queued.id) cancelled = null
+        storage.finish(target.uri)
+        if (prefs.downloadsNow().none { it.id == queued.id }) return
+        prefs.upsertDownload(
+            item.copy(
+                bytes = written,
+                total = written,
+                recordUntil = minOf(queued.recordUntil, System.currentTimeMillis()).coerceAtLeast(queued.recordFrom + 1),
+                state = if (written > 0) DownloadState.DONE else DownloadState.FAILED,
+                error = if (written > 0) "" else getString(R.string.recording_empty)
+            )
+        )
+        logger.i("Grabaciones", "'${queued.title}' grabada: $written bytes")
+    }
+
+    private class UnrecordableException : IOException()
 
     private suspend fun transfer(queued: DownloadItem) {
         val url = remoteUrl(queued) ?: error("El catálogo ya no tiene este contenido.")
@@ -246,6 +350,8 @@ class DownloadService : Service() {
         private const val REPORT_MS = 1_200L
         private const val WIFI_POLL_MS = 20_000L
         private const val BUFFER_BYTES = 256 * 1024
+        private const val RECONNECT_MS = 3_000L
+        private const val MAX_RECORD_FAILURES = 6
 
         /** Asks the running transfer to stop; it stays in the queue as paused. */
         fun cancel(context: Context, id: String) {

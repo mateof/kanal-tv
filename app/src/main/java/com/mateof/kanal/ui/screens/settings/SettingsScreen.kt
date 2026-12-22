@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mateof.kanal.R
+import com.mateof.kanal.data.model.Profile
+import com.mateof.kanal.data.prefs.PosterSize
+import com.mateof.kanal.ui.screens.profiles.ProfileAvatar
+import com.mateof.kanal.ui.screens.profiles.profileName
 import com.mateof.kanal.core.AppLanguage
 import com.mateof.kanal.core.SleepTimer
 import com.mateof.kanal.core.formatDayAndClock
@@ -110,6 +114,10 @@ fun SettingsScreen(
     val hasPin by vm.hasParentalPin.collectAsStateWithLifecycle()
     val askingPin by vm.pinPrompt.collectAsStateWithLifecycle()
     var pinDraft by remember { mutableStateOf("") }
+    val profiles by vm.profiles.collectAsStateWithLifecycle()
+    val activeProfileId by vm.activeProfileId.collectAsStateWithLifecycle()
+    val askProfile by vm.askProfileOnStart.collectAsStateWithLifecycle()
+    var tmdbDraft by remember(settings.tmdbKey) { mutableStateOf(settings.tmdbKey) }
 
     var userAgentDraft by remember(settings.userAgent) { mutableStateOf(settings.userAgent) }
     var relayPortDraft by remember(settings.castRelayPort) {
@@ -130,7 +138,8 @@ fun SettingsScreen(
         stringResource(R.string.settings_saving),
         stringResource(R.string.settings_downloads),
         stringResource(R.string.settings_app),
-        stringResource(R.string.settings_cabazo)
+        stringResource(R.string.settings_cabazo),
+        stringResource(R.string.settings_profiles)
     )
     var section by rememberSaveable { mutableStateOf(0) }
 
@@ -199,6 +208,23 @@ fun SettingsScreen(
         }
         item {
             ThemePicker(selected = settings.theme, onSelect = vm::setTheme)
+        }
+        item {
+            OptionRow(
+                title = stringResource(R.string.settings_poster_size),
+                description = stringResource(R.string.settings_poster_size_desc),
+                options = PosterSize.entries.map { stringResource(it.labelRes) },
+                selectedIndex = PosterSize.entries.indexOf(settings.posterSize),
+                onSelect = { vm.setPosterSize(PosterSize.entries[it]) }
+            )
+        }
+        item {
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_reduce_motion),
+                description = stringResource(R.string.settings_reduce_motion_desc),
+                checked = settings.reduceMotion,
+                onCheckedChange = vm::setReduceMotion
+            )
         }
 
         }
@@ -484,6 +510,29 @@ fun SettingsScreen(
             }
         }
         item {
+            Column {
+                Text(stringResource(R.string.settings_tmdb), style = MaterialTheme.typography.titleSmall, color = KanalColors.OnBackground)
+                Text(stringResource(R.string.settings_tmdb_desc), style = MaterialTheme.typography.bodySmall, color = KanalColors.OnSurfaceFaint)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    KanalTextField(
+                        value = tmdbDraft,
+                        onValueChange = { tmdbDraft = it.trim() },
+                        label = stringResource(R.string.settings_tmdb_key),
+                        isPassword = true,
+                        modifier = if (isCompact) Modifier.fillMaxWidth() else Modifier.width(420.dp)
+                    )
+                    KanalButton(stringResource(R.string.common_save), { vm.saveTmdbKey(tmdbDraft) })
+                    if (settings.tmdbKey.isNotBlank()) {
+                        KanalButton(stringResource(R.string.settings_delete), { tmdbDraft = ""; vm.saveTmdbKey("") }, tone = ButtonTone.Danger)
+                    }
+                }
+            }
+        }
+        item {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_fill_logos),
                 description = stringResource(R.string.settings_fill_logos_desc),
@@ -534,7 +583,7 @@ fun SettingsScreen(
         item {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_hide_adult),
-                description = stringResource(R.string.settings_hide_adult_desc),
+                description = if (settings.kidsProfile) stringResource(R.string.settings_hide_adult_kids) else stringResource(R.string.settings_hide_adult_desc),
                 checked = settings.hideAdult,
                 onCheckedChange = vm::requestHideAdult
             )
@@ -652,6 +701,16 @@ fun SettingsScreen(
                 onCheckedChange = vm::setAutoUpdate
             )
         }
+        if (vm.homeChannelsSupported) {
+            item {
+                SettingSwitchRow(
+                    title = stringResource(R.string.settings_home_channels),
+                    description = stringResource(R.string.settings_home_channels_desc),
+                    checked = settings.homeChannels,
+                    onCheckedChange = vm::setHomeChannels
+                )
+            }
+        }
         item {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_verbose_http),
@@ -732,6 +791,36 @@ fun SettingsScreen(
         // --- Cabazo sync ----------------------------------------------------
         item { CabazoSyncPanel(cabazoVm) }
         }
+
+        if (section == 8) {
+        item {
+            Text(
+                stringResource(R.string.settings_profiles_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = KanalColors.OnSurfaceFaint
+            )
+        }
+        items(profiles, key = { it.id }) { profile ->
+            ProfileEditor(
+                profile = profile,
+                active = profile.id == activeProfileId,
+                onUse = { vm.useProfile(profile.id) },
+                onSave = vm::saveProfile,
+                onDelete = { vm.deleteProfile(profile.id) }
+            )
+        }
+        item { NewProfile(onAdd = vm::addProfile) }
+        if (profiles.size > 1) {
+            item {
+                SettingSwitchRow(
+                    title = stringResource(R.string.settings_profiles_ask),
+                    description = stringResource(R.string.settings_profiles_ask_desc),
+                    checked = askProfile,
+                    onCheckedChange = vm::setAskProfileOnStart
+                )
+            }
+        }
+        }
     }
     }
 
@@ -749,7 +838,7 @@ fun SettingsScreen(
  * strange thing to insist on.
  */
 @Composable
-private fun PinPrompt(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PinPrompt(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     BackHandler { onDismiss() }
     Box(
@@ -792,6 +881,101 @@ private fun PinPrompt(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
                 KanalButton(stringResource(R.string.common_cancel), onDismiss)
             }
         }
+    }
+}
+
+@Composable
+private fun ProfileEditor(
+    profile: Profile,
+    active: Boolean,
+    onUse: () -> Unit,
+    onSave: (Profile) -> Unit,
+    onDelete: () -> Unit
+) {
+    var name by remember(profile.id, profile.name) { mutableStateOf(profile.name) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(KanalColors.Surface.copy(alpha = 0.6f))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ProfileAvatar(profile, 52.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                KanalTextField(
+                    value = name,
+                    onValueChange = { name = it.take(24) },
+                    label = stringResource(R.string.profile_name),
+                    placeholder = profileName(profile),
+                    modifier = Modifier.width(240.dp)
+                )
+                KanalButton(stringResource(R.string.common_save), { onSave(profile.copy(name = name)) }, enabled = name != profile.name)
+                if (active) {
+                    Text(stringResource(R.string.settings_active), style = MaterialTheme.typography.labelLarge, color = KanalColors.Accent)
+                } else {
+                    KanalButton(stringResource(R.string.settings_use), onUse)
+                }
+                if (!profile.isMain) {
+                    KanalButton(
+                        text = if (confirmDelete) stringResource(R.string.common_sure) else stringResource(R.string.settings_delete),
+                        onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
+                        icon = Icons.Outlined.Delete,
+                        tone = ButtonTone.Danger
+                    )
+                }
+            }
+            if (!profile.isMain) {
+                Spacer(Modifier.height(8.dp))
+                SettingSwitchRow(
+                    title = stringResource(R.string.profile_kids),
+                    description = stringResource(R.string.profile_kids_desc),
+                    checked = profile.kids,
+                    onCheckedChange = { onSave(profile.copy(kids = it)) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewProfile(onAdd: (String, Boolean) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var kids by remember { mutableStateOf(false) }
+    Column {
+        Text(stringResource(R.string.profile_new), style = MaterialTheme.typography.titleSmall, color = KanalColors.OnBackground)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            KanalTextField(
+                value = name,
+                onValueChange = { name = it.take(24) },
+                label = stringResource(R.string.profile_name),
+                modifier = if (isCompact) Modifier.fillMaxWidth() else Modifier.width(280.dp)
+            )
+            KanalButton(
+                stringResource(R.string.profile_add),
+                { onAdd(name, kids); name = ""; kids = false },
+                icon = Icons.Outlined.Add,
+                tone = ButtonTone.Primary,
+                enabled = name.isNotBlank()
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        SettingSwitchRow(
+            title = stringResource(R.string.profile_kids),
+            description = stringResource(R.string.profile_kids_desc),
+            checked = kids,
+            onCheckedChange = { kids = it }
+        )
     }
 }
 

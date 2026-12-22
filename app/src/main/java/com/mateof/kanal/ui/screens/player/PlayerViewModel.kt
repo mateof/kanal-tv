@@ -53,6 +53,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.mateof.kanal.link.KIND_REMOTE
+import com.mateof.kanal.data.download.DownloadItem
+import com.mateof.kanal.data.download.DownloadRepository
+import com.mateof.kanal.data.download.EnqueueResult
+import com.mateof.kanal.data.model.TrackChoice
+import com.mateof.kanal.ui.screens.downloads.KIND_RECORDING
 import com.mateof.kanal.link.KanalPeer
 import com.mateof.kanal.link.LinkClient
 import com.mateof.kanal.link.LinkInbox
@@ -88,6 +93,10 @@ private const val SLOT_RELEASE_MS = 1_200L
 
 /** Seconds of grace before an episode rolls into the next one. */
 private const val NEXT_UP_SECONDS = 8
+
+private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+private const val SKIP_INTRO_MS = 85_000L
+const val RECORD_UNTIL_END = -1
 
 /** Tiles loaded either side of the selection for the channel strip. */
 private const val STRIP_WINDOW = 40
@@ -204,7 +213,10 @@ data class PlayerUiState(
     /** Days the provider sent guide for, for the in-player guide panel. */
     val guideDays: List<Long> = emptyList(),
     val selectedDay: Long = 0L,
-    val dayProgrammes: List<EpgEntity> = emptyList()
+    val dayProgrammes: List<EpgEntity> = emptyList(),
+    val speed: Float = 1f,
+    val recording: DownloadItem? = null,
+    val recordMessage: UiText? = null
 )
 
 @HiltViewModel
@@ -225,6 +237,7 @@ class PlayerViewModel @Inject constructor(
     private val cast: CastController,
     private val inbox: LinkInbox,
     private val link: LinkClient,
+    private val downloads: DownloadRepository,
     private val logger: FileLogger
 ) : ViewModel() {
 
@@ -375,6 +388,27 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             // Sent from another device as a bare url: there may be no source
             // here at all, and nothing to zap through.
+            if (kind == KIND_RECORDING) {
+                val item = prefs.downloadsNow().firstOrNull { it.id == itemId && it.isDone }
+                if (item == null) {
+                    _state.value = _state.value.copy(loading = false, error = UiText(R.string.error_not_found))
+                } else {
+                    start(
+                        Playable(
+                            kind = ContentKind.MOVIE,
+                            sourceId = "",
+                            itemId = item.id,
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            logo = item.cover,
+                            url = item.target,
+                            userAgent = prefs.settings.first().userAgent,
+                            isLive = false
+                        )
+                    )
+                }
+                return@launch
+            }
             if (kind == KIND_REMOTE) {
                 val playable = inbox.remote(itemId)
                 if (playable == null) {
@@ -515,6 +549,8 @@ class PlayerViewModel @Inject constructor(
             exo.prepare()
         }
         exo.playWhenReady = true
+        val speed = if (playable.isLive) 1f else _state.value.speed
+        if (exo.playbackParameters.speed != speed) exo.setPlaybackSpeed(speed)
 
         val index = channelIds.indexOf(playable.itemId)
         _state.value = _state.value.copy(
@@ -526,13 +562,15 @@ class PlayerViewModel @Inject constructor(
             nextUp = null,
             channelIndex = index,
             channelCount = channelIds.size,
-            reconnectAttempt = 0
+            reconnectAttempt = 0,
+            speed = speed
         )
         logger.i("Player", "Reproduciendo '${playable.title}'")
         inbox.reportNowPlaying(NowPlaying(playable.title, playable.startPositionMs, playable.isLive))
 
         loadGuide(playable)
         watchFavorites(playable)
+        watchRecording(playable)
         startTicker()
     }
 
@@ -707,6 +745,7 @@ class PlayerViewModel @Inject constructor(
                 audioTracks = optionsFor(tracks, C.TRACK_TYPE_AUDIO),
                 subtitleTracks = optionsFor(tracks, C.TRACK_TYPE_TEXT)
             )
+            applySeriesTracks(tracks)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1000,9 +1039,142 @@ class PlayerViewModel @Inject constructor(
         return options
     }
 
+    private var tracksAppliedFor = ""
+
+    private fun seriesTrackKey(): String? {
+        val playable = _state.value.playable ?: return null
+        if (playable.kind != ContentKind.SERIES || playable.seriesId.isBlank()) return null
+        return "${playable.sourceId}:${playable.seriesId}"
+    }
+
+    private fun trackIdentity(format: androidx.media3.common.Format): String =
+        listOfNotNull(format.language?.takeIf { it.isNotBlank() && it != "und" }, format.label?.takeIf { it.isNotBlank() })
+            .joinToString("|")
+
+    private fun applySeriesTracks(tracks: Tracks) {
+        val key = seriesTrackKey() ?: return
+        val itemId = _state.value.playable?.itemId ?: return
+        if (tracksAppliedFor == itemId || tracks.groups.isEmpty()) return
+        tracksAppliedFor = itemId
+        viewModelScope.launch {
+            val choice = prefs.trackChoice(key) ?: return@launch
+            val exo = player ?: return@launch
+            var params = exo.trackSelectionParameters.buildUpon()
+            var changed = false
+            fun find(type: Int, identity: String): Pair<androidx.media3.common.TrackGroup, Int>? {
+                if (identity.isBlank()) return null
+                for (group in exo.currentTracks.groups) {
+                    if (group.type != type) continue
+                    for (index in 0 until group.length) {
+                        val id = trackIdentity(group.getTrackFormat(index))
+                        if (id == identity) return group.mediaTrackGroup to index
+                    }
+                }
+                val language = identity.substringBefore('|')
+                for (group in exo.currentTracks.groups) {
+                    if (group.type != type) continue
+                    for (index in 0 until group.length) {
+                        if (group.getTrackFormat(index).language == language) return group.mediaTrackGroup to index
+                    }
+                }
+                return null
+            }
+            find(C.TRACK_TYPE_AUDIO, choice.audio)?.let { (group, index) ->
+                params = params.setOverrideForType(TrackSelectionOverride(group, index))
+                changed = true
+            }
+            if (choice.subtitlesOff) {
+                params = params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                changed = true
+            } else {
+                find(C.TRACK_TYPE_TEXT, choice.subtitle)?.let { (group, index) ->
+                    params = params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(TrackSelectionOverride(group, index))
+                    changed = true
+                }
+            }
+            if (changed) {
+                exo.trackSelectionParameters = params.build()
+                logger.d("Player", "Pistas recordadas de la serie aplicadas")
+            }
+        }
+    }
+
+    private fun rememberSeriesTracks(audio: String? = null, subtitle: String? = null, subtitlesOff: Boolean? = null) {
+        val key = seriesTrackKey() ?: return
+        viewModelScope.launch {
+            val current = prefs.trackChoice(key) ?: TrackChoice()
+            prefs.rememberTrackChoice(
+                key,
+                current.copy(
+                    audio = audio ?: current.audio,
+                    subtitle = subtitle ?: current.subtitle,
+                    subtitlesOff = subtitlesOff ?: current.subtitlesOff
+                )
+            )
+        }
+    }
+
+    fun cycleSpeed() {
+        val exo = player ?: return
+        val next = SPEEDS[(SPEEDS.indexOf(_state.value.speed).takeIf { it >= 0 }?.plus(1) ?: 1) % SPEEDS.size]
+        exo.setPlaybackSpeed(next)
+        _state.value = _state.value.copy(speed = next)
+    }
+
+    fun skipIntro() = seekBy(SKIP_INTRO_MS)
+
+    fun record(minutes: Int) = viewModelScope.launch {
+        val playable = _state.value.playable ?: return@launch
+        val current = source ?: return@launch
+        val channel = content.channel(current.id, playable.itemId) ?: return@launch
+        val title = _state.value.now?.title?.takeIf { minutes == RECORD_UNTIL_END }
+        val length = if (minutes == RECORD_UNTIL_END) {
+            val end = _state.value.now?.stop ?: return@launch
+            ((end - System.currentTimeMillis()) / 60_000L).toInt() + 1
+        } else {
+            minutes
+        }
+        _state.value = _state.value.copy(
+            recordMessage = when (val result = downloads.scheduleRecording(current, channel, length.coerceIn(1, 600), title)) {
+                EnqueueResult.Queued -> UiText(R.string.recording_started)
+                EnqueueResult.AlreadyThere -> UiText(R.string.recording_already)
+                is EnqueueResult.NoRoom -> UiText(R.string.download_no_room)
+                is EnqueueResult.OverLimit -> UiText(R.string.download_over_limit, result.limitGb)
+            }
+        )
+    }
+
+    fun stopRecording() {
+        val item = _state.value.recording ?: return
+        downloads.pause(item.id)
+    }
+
+    fun clearRecordMessage() {
+        _state.value = _state.value.copy(recordMessage = null)
+    }
+
+    private var recordingJob: Job? = null
+
+    private fun watchRecording(playable: Playable) {
+        recordingJob?.cancel()
+        if (!playable.isLive || playable.sourceId.isBlank()) {
+            _state.value = _state.value.copy(recording = null)
+            return
+        }
+        recordingJob = viewModelScope.launch {
+            downloads.downloads.collect { all ->
+                _state.value = _state.value.copy(recording = downloads.activeRecording(all, playable.sourceId, playable.itemId))
+            }
+        }
+    }
+
     fun selectTrack(option: TrackOption) {
         val exo = player ?: return
         val group = exo.currentTracks.groups.getOrNull(option.groupIndex) ?: return
+        val identity = trackIdentity(group.getTrackFormat(option.trackIndex))
+        if (group.type == C.TRACK_TYPE_AUDIO) rememberSeriesTracks(audio = identity)
+        if (group.type == C.TRACK_TYPE_TEXT) rememberSeriesTracks(subtitle = identity, subtitlesOff = false)
         val isSubtitle = group.type == C.TRACK_TYPE_TEXT
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             // Picking a subtitle has to lift the type-wide block as well, or the
@@ -1019,6 +1191,7 @@ class PlayerViewModel @Inject constructor(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
         rememberSubtitles(false)
+        rememberSeriesTracks(subtitlesOff = true)
     }
 
     /** Subtitles are off until asked for, and the answer outlives the channel. */

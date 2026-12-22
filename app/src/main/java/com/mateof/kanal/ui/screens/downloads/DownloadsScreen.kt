@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mateof.kanal.R
+import com.mateof.kanal.core.formatDuration
 import com.mateof.kanal.data.download.DownloadItem
 import com.mateof.kanal.data.download.DownloadState
 import com.mateof.kanal.data.model.ContentKind
@@ -60,11 +61,16 @@ import com.mateof.kanal.ui.theme.KanalColors
  * Playing from here goes through the normal player route: the item is the same
  * one the catalogue knows, and playback picks the local file up by itself.
  */
+const val KIND_RECORDING = "RECORDING"
+
 @Composable
 fun DownloadsScreen(onPlay: (String, String) -> Unit) {
     val vm: DownloadsViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     var acting by remember { mutableStateOf<DownloadItem?>(null) }
+    val playItem: (DownloadItem) -> Unit = { item ->
+        if (item.isRecording) onPlay(KIND_RECORDING, item.id) else onPlay(item.kind.name, item.itemId)
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -125,7 +131,7 @@ fun DownloadsScreen(onPlay: (String, String) -> Unit) {
                 items(state.ready, key = { it.id }) { item ->
                     DownloadRow(
                         item,
-                        onClick = { onPlay(item.kind.name, item.itemId) },
+                        onClick = { playItem(item) },
                         onLongClick = { acting = item }
                     )
                 }
@@ -134,6 +140,7 @@ fun DownloadsScreen(onPlay: (String, String) -> Unit) {
     }
 
     acting?.let { item ->
+        val stopLabel = if (item.isRecording) stringResource(R.string.recording_stop) else stringResource(R.string.download_pause)
         ActionMenu(
             title = item.title,
             subtitle = item.subtitle,
@@ -142,26 +149,30 @@ fun DownloadsScreen(onPlay: (String, String) -> Unit) {
                 if (item.isDone) {
                     add(
                         MenuAction(stringResource(R.string.detail_play), Icons.Outlined.PlayArrow) {
-                            onPlay(item.kind.name, item.itemId)
+                            acting = null
+                            playItem(item)
                         }
                     )
                 }
                 if (item.state == DownloadState.FAILED) {
                     add(
                         MenuAction(stringResource(R.string.download_retry), Icons.Outlined.Refresh) {
+                            acting = null
                             vm.retry(item.id)
                         }
                     )
                 }
                 if (item.state == DownloadState.RUNNING) {
                     add(
-                        MenuAction(stringResource(R.string.download_pause), Icons.Outlined.Pause) {
+                        MenuAction(stopLabel, Icons.Outlined.Pause) {
+                            acting = null
                             vm.stop(item.id)
                         }
                     )
                 }
                 add(
                     MenuAction(stringResource(R.string.download_delete), Icons.Outlined.Delete) {
+                        acting = null
                         vm.remove(item.id)
                     }
                 )
@@ -170,7 +181,10 @@ fun DownloadsScreen(onPlay: (String, String) -> Unit) {
                         MenuAction(
                             stringResource(R.string.download_delete_series),
                             Icons.Outlined.Delete
-                        ) { vm.removeSeries(item.seriesId, item.sourceId) }
+                        ) {
+                            acting = null
+                            vm.removeSeries(item.seriesId, item.sourceId)
+                        }
                     )
                 }
             }
@@ -238,7 +252,7 @@ private fun DownloadRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (item.state == DownloadState.RUNNING && item.total > 0) {
+                if (item.state == DownloadState.RUNNING && (item.total > 0 || item.isRecording)) {
                     Spacer(Modifier.height(6.dp))
                     ThinProgress(item.progress, Modifier.fillMaxWidth())
                 }
@@ -251,7 +265,9 @@ private fun DownloadRow(
 private fun statusLine(item: DownloadItem): String = when (item.state) {
     DownloadState.QUEUED -> stringResource(R.string.download_state_queued)
     DownloadState.WAITING -> stringResource(R.string.downloads_waiting_wifi)
-    DownloadState.RUNNING -> if (item.total > 0) {
+    DownloadState.RUNNING -> if (item.isRecording) {
+        stringResource(R.string.recording_running, formatBytes(item.bytes), formatDuration((item.recordUntil - System.currentTimeMillis()).coerceAtLeast(0)))
+    } else if (item.total > 0) {
         "${(item.progress * 100).toInt()}%  ·  ${formatBytes(item.bytes)} / ${formatBytes(item.total)}"
     } else {
         "${stringResource(R.string.download_state_running)}  ·  ${formatBytes(item.bytes)}"

@@ -14,7 +14,7 @@ fun redactUrl(url: String): String =
         .replace(CREDENTIAL_PATH) { "/${it.groupValues[1]}/***/***/" }
         .replace(RELAY_TOKEN) { "/cast/${it.groupValues[1]}***" }
 
-private val CREDENTIAL_QUERY = Regex("(username|password|user|pass)=([^&]*)", RegexOption.IGNORE_CASE)
+private val CREDENTIAL_QUERY = Regex("(username|password|user|pass|api_key)=([^&]*)", RegexOption.IGNORE_CASE)
 private val CREDENTIAL_PATH = Regex("/(live|movie|series|timeshift)/[^/]+/[^/]+/")
 
 /** The cast relay's session token: enough of it to match two log lines, not to reuse it. */

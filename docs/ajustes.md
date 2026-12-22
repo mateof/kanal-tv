@@ -24,6 +24,15 @@ se aplica al momento en todas las pantallas, diálogos incluidos.
 **Negro puro** deja el fondo totalmente negro, que en una pantalla OLED es lo mismo que
 apagado. El tema es de cada aparato: no viaja con la sincronización.
 
+### Tamaño de los pósteres y animaciones
+
+**Tamaño de los pósteres** decide cuántos caben por fila en Películas y Series: en una tele,
+3 con **Grandes**, 4 con **Normales** (por defecto) y 5 con **Pequeños**.
+
+**Reducir animaciones** quita el movimiento del fondo de las fichas, la entrada escalonada y el
+brillo al enfocar. Pensado para los Fire TV Stick más lentos, donde las animaciones van a
+tirones.
+
 ## Fuentes
 
 Alta, edición y eliminación de fuentes, y selección de la fuente activa mediante **Usar**. La
@@ -124,6 +133,23 @@ categorías están escondidos. **Volver a mostrar todo** los recupera de una vez
 
 El orden de la lista de canales se elige aquí: el del proveedor, por número o por nombre.
 
+### Datos de TMDB
+
+Opcional. Con una clave propia de [themoviedb.org](https://www.themoviedb.org/settings/api)
+—la «API Key» de la v3 o el «token de lectura» de la v4— las fichas de películas y series
+añaden:
+
+- imagen de fondo en alta resolución cuando el panel no la trae, y carátula si falta;
+- sinopsis, año, duración, valoración y géneros cuando el panel no los da;
+- botón **Tráiler**, que abre el tráiler en la app de YouTube;
+- **Reparto** con foto;
+- **Más como esto**: recomendaciones de TMDB que **están en tu catálogo** (las que no tienes
+  no se enseñan).
+
+Al guardar la clave se comprueba con una consulta de prueba. Sin clave no se consulta nada, y
+lo que se busca es sólo el título limpio de la película o serie (sin prefijos como «ES|» ni
+etiquetas como «[MULTI-SUB]»). La clave no aparece en el registro.
+
 ### PIN parental
 
 Con un PIN puesto, **apagar** el filtro de contenido para adultos lo pide. Sólo en esa
@@ -176,8 +202,29 @@ Un techo para el conjunto: **sin límite** (por defecto), 2, 5, 10, 20 o 50 GB. 
 no se aceptan descargas nuevas y se avisa en la ficha. Con independencia de esto, si el
 dispositivo se está quedando sin sitio tampoco se empieza.
 
+## Perfiles
+
+Cada perfil tiene sus propios **favoritos** y su propio **Seguir viendo**; las fuentes, los
+ajustes y las descargas son comunes. El perfil **Principal** existe siempre y es el que había
+antes de los perfiles, así que no se pierde nada al actualizar.
+
+- **Nuevo perfil**: nombre y, si se quiere, **Perfil infantil**.
+- Cada perfil se puede renombrar, usar o borrar (el principal no se borra).
+- **Preguntar al abrir**: con más de un perfil, Kanal arranca en «¿Quién está viendo?». Desde
+  cualquier pantalla se cambia con **Perfil**, al final de la barra lateral.
+
+Un **perfil infantil** activa siempre el filtro de contenido para adultos y quita **Ajustes**
+de la barra. Para pasar de él a otro perfil se pide el [PIN parental](#pin-parental); sin PIN
+puesto se puede salir libremente, y Kanal lo recuerda al crear el perfil.
+
+La sincronización con Cabazo sólo lleva los favoritos y el historial del perfil principal.
+
 ## Aplicación
 
+- **En la pantalla de inicio de la tele** — en Android TV y Google TV (Android 8 o superior)
+  publica una fila **Seguir viendo** con lo que está a medias y un canal **Kanal · Favoritos**
+  con tus películas y series favoritas; elegir una abre la ficha o continúa la reproducción.
+  No aparece en Fire TV, que no tiene esas filas.
 - **Buscar actualizaciones automáticamente** — consulta las releases del repositorio al
   abrir la aplicación, con un intervalo mínimo de seis horas.
 - **Registro detallado de red** — añade una entrada por cada petición HTTP. Recomendable sólo

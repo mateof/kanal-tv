@@ -221,7 +221,10 @@ con los nombres completos:
   puede fijarse un número de minutos a medida.
 - **Ventana pequeña** — reduce la imagen sin cortar la emisión.
 
-En películas y series se añaden la pausa y los saltos de 10 segundos.
+En películas y series se añaden la pausa, los saltos de 10 segundos y **Velocidad**, que va
+pasando por 0,75×, 1×, 1,25×, 1,5× y 2× sin cerrar el menú. En los episodios, durante los
+primeros diez minutos, aparece además **Saltar la intro**, que avanza 85 segundos. En los
+canales en directo está [**Grabar**](peliculas-y-series.md#grabar-un-canal).
 
 ![Ficha de programa](img/ficha-programa.png)
 
@@ -230,6 +233,9 @@ En películas y series se añaden la pausa y los saltos de 10 segundos.
 Los subtítulos permanecen **desactivados** hasta que se seleccionan de forma explícita, aunque
 la emisión los incluya. La elección se conserva entre reproducciones y entre sesiones: una vez
 activados siguen activos hasta que se elija **Sin subtítulos**.
+
+En las series, además, el audio y los subtítulos elegidos se recuerdan **por serie**: si en un
+episodio se cambia al audio en inglés, los siguientes empiezan en inglés.
 
 ### Estadísticas de la emisión
 

@@ -9,6 +9,7 @@ import com.mateof.kanal.data.db.MovieEntity
 import com.mateof.kanal.data.db.SeriesEntity
 import com.mateof.kanal.data.model.ContentKind
 import com.mateof.kanal.data.prefs.AppPreferences
+import com.mateof.kanal.data.prefs.PosterSize
 import com.mateof.kanal.data.repo.CatalogSort
 import com.mateof.kanal.data.repo.ContentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -32,6 +34,9 @@ abstract class CatalogViewModel(
 ) : ViewModel() {
 
     protected val activeSource = prefs.activeSource
+
+    val posterSize: StateFlow<PosterSize> = prefs.settings.map { it.posterSize }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PosterSize.NORMAL)
 
     private val _category = MutableStateFlow("")
     val category: StateFlow<String> = _category.asStateFlow()

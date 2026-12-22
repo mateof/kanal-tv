@@ -141,6 +141,10 @@ object KanalColors {
     val Scrim = Color(0xCC05070C)
 }
 
+object KanalMotion {
+    var reduced by mutableStateOf(false)
+}
+
 private fun colorSchemeOf(p: KanalPalette) = darkColorScheme(
     primary = p.accent,
     onPrimary = p.onAccent,

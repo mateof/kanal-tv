@@ -38,10 +38,19 @@ data class DownloadItem(
     val total: Long = 0L,
     val state: DownloadState = DownloadState.QUEUED,
     val error: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val recordFrom: Long = 0L,
+    val recordUntil: Long = 0L
 ) {
+    val isRecording: Boolean get() = recordUntil > 0
+
     val progress: Float
-        get() = if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
+        get() = when {
+            isRecording && state == DownloadState.DONE -> 1f
+            isRecording -> ((System.currentTimeMillis() - recordFrom).toFloat() / (recordUntil - recordFrom).coerceAtLeast(1)).coerceIn(0f, 1f)
+            total > 0 -> (bytes.toFloat() / total).coerceIn(0f, 1f)
+            else -> 0f
+        }
 
     val isDone: Boolean get() = state == DownloadState.DONE
 
@@ -49,6 +58,8 @@ data class DownloadItem(
         get() = state == DownloadState.QUEUED || state == DownloadState.WAITING ||
             state == DownloadState.RUNNING
 }
+
+fun recordingId(sourceId: String, streamId: String, from: Long) = "REC:$sourceId:$streamId:$from"
 
 /** Stable key: the same thing downloaded from two sources is two files. */
 fun downloadId(kind: ContentKind, sourceId: String, itemId: String) =

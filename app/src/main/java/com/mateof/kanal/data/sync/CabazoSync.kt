@@ -88,8 +88,8 @@ class CabazoSync @Inject constructor(
     }.stateIn(scope, SharingStarted.Eagerly, SyncStatus())
 
     private val localState = combine(
-        prefs.favorites,
-        prefs.history,
+        prefs.mainFavorites,
+        prefs.mainHistory,
         prefs.hiddenChannels,
         prefs.hiddenCategories,
         prefs.settings.map { SyncedSettings.of(it) }
