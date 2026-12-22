@@ -131,6 +131,7 @@ class SettingsViewModel @Inject constructor(
         _busy.value = true
         withContext(Dispatchers.IO) { db.clearAllTables() }
         prefs.forgetSyncTimes()
+        prefs.forgetCatalogMarks()
         _busy.value = false
         syncNow().join()
         if (_message.value == null) _message.value = UiText(R.string.msg_cache_cleared)

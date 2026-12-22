@@ -576,7 +576,13 @@ class SyncRepository @Inject constructor(
         val fingerprint = fingerprintOf(items)
         val key = "$sourceId:$catalogue"
         val previous = prefs.catalogMarks.first()[key]
-        if (previous == fingerprint) {
+        val stored = when (catalogue) {
+            "live" -> db.channels().count(sourceId).first()
+            "vod" -> db.movies().count(sourceId).first()
+            "series" -> db.series().count(sourceId).first()
+            else -> items.size
+        }
+        if (previous == fingerprint && stored == items.size) {
             logger.i("Sync", "'$catalogue' sin cambios (${items.size}), no se reescribe")
             return false
         }

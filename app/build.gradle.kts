@@ -16,8 +16,8 @@ android {
         // Fire TV sticks of the 2015-2018 generation still run API 22-25.
         minSdk = 23
         targetSdk = 35
-        versionCode = 63
-        versionName = "0.38.1"
+        versionCode = 64
+        versionName = "0.38.2"
 
         val tmdbApi = (project.findProperty("tmdbApi") as String?) ?: "https://api.themoviedb.org/3/"
         val tmdbImages = (project.findProperty("tmdbImages") as String?) ?: "https://image.tmdb.org/t/p/"
